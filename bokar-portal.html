@@ -3630,6 +3630,7 @@ function renderProformeComenzi(root, only){
   const cxc = document.getElementById('cxClose'); if(cxc) cxc.onclick = () => { PFM.cxId = null; renderProformeComenzi(); };
   const cxs = document.getElementById('cxScoate'); if(cxs) cxs.onclick = () => cxApply(toate.find(c => c.id===PFM.cxId), false);
   const cxa = document.getElementById('cxTot'); if(cxa) cxa.onclick = () => cxApply(toate.find(c => c.id===PFM.cxId), true);
+  const cxm = document.getElementById('cxModGo'); if(cxm) cxm.onclick = () => cxModel(toate.find(c => c.id===PFM.cxId));
   const cxg = document.getElementById('cxAlocGo'); if(cxg) cxg.onclick = () => cxAloca(toate.find(c => c.id===PFM.cxId));
   const cl = document.getElementById('pfmClose'); if(cl) cl.onclick = () => { PFM.openId = null; renderProformeComenzi(); };
 }
@@ -3711,6 +3712,13 @@ function cxFormHtml(c){
         ${st.length ? `<div class="sp-list" id="cxAloc">${seriiPickerHtml(st, 'cxAloc')}</div>
         <button class="btn btn-primary btn-sm" type="button" id="cxAlocGo" style="margin-top:8px" ${PFM.busy?'disabled':''}>＋ Alocă seriile bifate</button>`
         : `<div style="font-size:12.5px;color:var(--stone)">Nu există ${e(c.model)} ${e(c.varianta||'')} în stoc.</div>`}</div>`; })() : ''}
+    <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><div style="font-size:12.5px;margin-bottom:6px"><b>Schimbă modelul</b> — dacă s-a trecut alt focar decât cel vândut:</div>
+      ${(c.serii||[]).length ? `<div style="font-size:12.5px;color:var(--stone)">Comanda are serii alocate (${e((c.serii||[]).join(', '))}). Scoate-le întâi din comandă, apoi schimbă modelul și alocă seria corectă.</div>`
+      : `<div class="field-row" style="align-items:flex-end">
+          <div class="field"><label>Model</label><select id="cxModel">${FOCAR_MODELE.map(m => `<option value="${e(m)}"${m===c.model?' selected':''}>${e(m)}</option>`).join('')}</select></div>
+          <div class="field"><label>Variantă</label><select id="cxVar">${['White','Black'].map(v => `<option${v===(c.varianta||'')?' selected':''}>${v}</option>`).join('')}</select></div>
+          <div class="field"><label>Valoare (€)</label><input type="number" id="cxVal" step="0.01" value="${e(c.valoare||'')}"></div>
+          <div class="field" style="flex:0 0 auto"><button class="btn btn-primary btn-sm" type="button" id="cxModGo" ${PFM.busy?'disabled':''}>Salvează modelul</button></div></div>`}</div>
     ${(c.documente||[]).length || (c.proformaSB||[]).length ? `<div style="color:var(--amber);font-size:12.5px;margin:8px 0">⚠ Comanda are proformă sau documente. Dacă a fost emisă în SmartBill, anuleaz-o / stornează și acolo.</div>` : ''}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
       <button class="btn btn-primary btn-sm" type="button" id="cxScoate" ${PFM.busy?'disabled':''}>↩ Scoate din comandă</button>
@@ -3749,6 +3757,18 @@ async function cxApply(c, tot){
   }finally{ PFM.busy = false; renderProformeComenzi(); }
 }
 
+async function cxModel(c){
+  if(!c || PFM.busy) return;
+  const model = document.getElementById('cxModel').value, varianta = document.getElementById('cxVar').value, valoare = Number(document.getElementById('cxVal').value)||0;
+  if(model===c.model && varianta===(c.varianta||'') && valoare===(Number(c.valoare)||0)){ alert('Nu ai schimbat nimic.'); return; }
+  if(!confirm(`Comanda lui ${c.dealer} din ${fmtDate(c.data)} devine ${model} ${varianta} × ${Number(c.cantitate)||1}, valoare ${valoare} €. Statisticile și nivelul partenerului se recalculează. Continui?`)) return;
+  PFM.busy = true; renderProformeComenzi();
+  try{
+    await db.collection('dealeriComenzi').doc(c.id).update({ model, varianta, valoare, modelCorectat:{ din:`${c.model||''} ${c.varianta||''}`.trim(), la:cuToday() } });
+    PFM.cxId = null; alert(`Gata ✓ Comanda e acum ${model} ${varianta}.`); loadAll();
+  }catch(err){ console.error(err); alert('Nu am putut schimba modelul.\n\n' + (err && err.message ? err.message : err)); }
+  finally{ PFM.busy = false; renderProformeComenzi(); }
+}
 async function cxAloca(c){
   if(!c || PFM.busy) return;
   const q = Number(c.cantitate)||1, are = (c.serii||[]).length;
