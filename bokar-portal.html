@@ -3159,7 +3159,7 @@ function renderDealeriTab(){
     </div>
     <div id="pfmRoot"></div>
   `;
-  el.insertAdjacentHTML('afterbegin', rpCardHtml()); rpBindCard();
+  el.insertAdjacentHTML('afterbegin', rpCardHtml() + scCardHtml()); rpBindCard(); scBindCard();
   renderProformeComenzi('pfmRoot', null);
   if(FP.id) fpRender();
 }
@@ -3383,6 +3383,176 @@ function rpBindCard(){
   const go = document.getElementById('rpGo'); if(!go) return;
   document.getElementById('rpPer').onchange = e => { RP.per = e.target.value; };
   go.onclick = () => rpOpen(document.getElementById('rpMode').value, null, document.getElementById('rpPer').value);
+}
+
+/* ================= SCRISORI DE SĂRBĂTORI PENTRU PARTENERI =================
+   O pagină A4 pe partener: scrisoare de mulțumire + ce a însemnat partenerul pentru BOKAR în anul ales.
+   Două texte: pentru cei cu vânzări și pentru cei care au ofertat BOKAR, dar nu s-a legat încă.
+   Textele se pot edita înainte de generare și rămân salvate în browser. */
+const SC_W = 794, SC_H = 1123;
+const SC_TXT_DEF = {
+  cu: `Se apropie sărbătorile și vrem să ne oprim o clipă ca să vă mulțumim.
+
+În {an} ați ales să puneți numele vostru lângă BOKAR: l-ați recomandat clienților, l-ați montat cu grijă și ați avut încredere într-un brand pe care abia îl construim împreună în România. Mai jos e, în cifre, ce ați însemnat pentru noi anul acesta.`,
+  cuFinal: `În spatele fiecărei cifre e o familie care se adună iarna în jurul unui foc BOKAR, și asta s-a întâmplat datorită vouă. În {anUrm} ne propunem să fim și mai aproape: stoc mai bun, răspunsuri mai rapide și sprijin la fiecare ofertă.
+
+Vă dorim sărbători liniștite, alături de cei dragi, și un {anUrm} cu sănătate și spor.`,
+  fara: `Se apropie sărbătorile și vrem să vă mulțumim că în {an} ați inclus focarele BOKAR în ofertele voastre.
+
+Știm câtă muncă înseamnă fiecare ofertă: măsurători, discuții, variante, telefoane. Nu de fiecare dată se leagă, iar anul acesta clienții au ales altceva sau au amânat. Pentru noi contează însă că ați propus BOKAR: așa se face cunoscut un brand nou.`,
+  faraFinal: `Pagina de anul acesta a rămas goală, dar avem încredere că {anUrm} o va umple. Suntem aici pentru oferte, prețuri, mostre și tot sprijinul de care aveți nevoie ca primul focar BOKAR să plece de la voi.
+
+Vă dorim sărbători liniștite, alături de cei dragi, și un {anUrm} mai bun.`,
+  semnatar: 'Marius Ilisei', functie: 'Flamart · importator BOKAR România'
+};
+let SC = null;
+function scLoad(){ if(SC) return SC; let t = {}; try{ t = JSON.parse(localStorage.getItem('bokar_scrisori')||'{}'); }catch(e){}
+  SC = Object.assign({}, SC_TXT_DEF, t, { an:new Date().getFullYear() }); return SC; }
+function scSave(){ try{ const o = {}; Object.keys(SC_TXT_DEF).forEach(k => { if(SC[k]!==SC_TXT_DEF[k]) o[k] = SC[k]; }); localStorage.setItem('bokar_scrisori', JSON.stringify(o)); }catch(e){} }
+/* toți partenerii cu cont (activi), plus cifrele pe anul ales */
+function scPartners(an){
+  const P = { from:`${an}-01-01`, to:`${an}-12-31`, label:`Anul ${an}` };
+  const D = rpData(P), byName = {}; D.partners.forEach(p => byName[p.nume] = p);
+  const conturi = (CACHE.parteneriConturi||[]).filter(c => c.activ!==false);
+  const list = conturi.map(c => {
+    const p = byName[c.nume] || { nume:c.nume, buc:0, perModel:{}, gar:0, leads:0, castig:0, bucTot:0, nivel:nivelDealer(0), prag:PRAG_URMATOR[nivelDealer(0)] };
+    const fd = Object.assign({}, partnerCompanyData(c), c.firmaDate||{});
+    return Object.assign({}, p, { id:c.id, firma:fd.firma||c.nume, rep:fd.rep||'', judet:fd.judet||'', sediu:fd.sediu||'' });
+  });
+  list.sort((a,b) => b.buc-a.buc || String(a.firma).localeCompare(String(b.firma),'ro'));
+  return list;
+}
+function scFill(t, an){ return String(t||'').replace(/\{an\}/g, an).replace(/\{anUrm\}/g, an+1); }
+function scParas(t, an){ return scFill(t, an).split(/\n\s*\n/).map(x => x.trim()).filter(Boolean).map(x => `<p>${cuEsc(x).replace(/\n/g,'<br>')}</p>`).join(''); }
+function scSalut(p){
+  const rep = String(p.rep||'').trim();
+  if(rep) return `Dragă ${cuEsc(rep)},`;
+  return `Dragi prieteni de la ${cuEsc(p.firma)},`;
+}
+function scPage(p, an){
+  const cu = p.buc > 0, A = SC;
+  const models = Object.entries(p.perModel||{}).sort((a,b) => b[1]-a[1]);
+  const nivNext = p.nivel==='START'?'PARTNER':p.nivel==='PARTNER'?'PRO':p.nivel==='PRO'?'STUDIO':'';
+  const stat = (v, l, s) => `<div class="sc-k"><b>${v}</b><span>${l}</span>${s?`<em>${s}</em>`:''}</div>`;
+  const statsCu = `
+    <div class="sc-box"><div class="sc-bt">${cuEsc(p.firma)} pentru BOKAR, în ${an}</div>
+      <div class="sc-ks">
+        ${stat(p.buc, p.buc===1?'focar BOKAR vândut':'focare BOKAR vândute', p.bucCust?`din care ${p.bucCust} din showroom`:'')}
+        ${stat(p.gar, p.gar===1?'familie cu garanție înregistrată':'familii cu garanție înregistrată','')}
+        ${stat(cuEsc(p.nivel), 'nivel de partener', p.prag ? `${p.prag-p.bucTot} ${p.prag-p.bucTot===1?'unitate':'unități'} până la ${nivNext}` : 'cel mai înalt nivel')}
+      </div>
+      ${models.length ? `<div class="sc-mod"><span>Modelele alese de clienții voștri</span>${models.map(([k,n]) => `<i>${cuEsc(k)}${n>1?` × ${n}`:''}</i>`).join('')}</div>` : ''}
+    </div>`;
+  const statsFara = `
+    <div class="sc-box sc-empty"><div class="sc-bt">${cuEsc(p.firma)} pentru BOKAR, în ${an}</div>
+      <div class="sc-ks">
+        ${p.leads ? stat(p.leads, p.leads===1?'ofertă cu BOKAR urmărită în portal':'oferte cu BOKAR urmărite în portal','') : stat('✓','BOKAR inclus în ofertele voastre','vă mulțumim')}
+        ${stat('0','focare vândute','deocamdată')}
+        ${stat('1','primul focar BOKAR', `obiectivul nostru comun pentru ${an+1}`)}
+      </div>
+    </div>`;
+  return `<section class="sc-page">
+    <div class="sc-top"><img src="img/bokar-logo.png" alt="BOKAR" crossorigin="anonymous"><div><b>BOKAR România</b><br>Flamart · Str. Alecu Russo 88, Bacău<br>bokar.ro</div></div>
+    <div class="sc-date">Bacău, decembrie ${an}</div>
+    <div class="sc-to">${cuEsc(p.firma)}${p.judet?`<br><span>${cuEsc(p.judet)}</span>`:''}</div>
+    <div class="sc-sal">${scSalut(p)}</div>
+    <div class="sc-body">${scParas(cu ? A.cu : A.fara, an)}</div>
+    ${cu ? statsCu : statsFara}
+    <div class="sc-body">${scParas(cu ? A.cuFinal : A.faraFinal, an)}</div>
+    <div class="sc-sig"><span>Cu prietenie,</span><div class="sc-line"></div><b>${cuEsc(A.semnatar)}</b><span>${cuEsc(A.functie)}</span></div>
+    <div class="sc-foot">Sărbători fericite și La mulți ani, ${an+1}!</div>
+  </section>`;
+}
+const SC_CSS = `
+.sc-page{width:${SC_W}px;height:${SC_H}px;background:#fff;color:#232324;font-family:'Manrope',sans-serif;position:relative;box-sizing:border-box;padding:58px 72px 0;overflow:hidden;letter-spacing:normal}
+.sc-page *{box-sizing:border-box;letter-spacing:normal}
+.sc-page::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:#aa394b}
+.sc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:20px}.sc-top img{height:46px;width:auto}
+.sc-top div{text-align:right;font-size:11.5px;line-height:1.5;color:#68686a}.sc-top b{color:#232324;font-size:12.5px}
+.sc-date{margin-top:34px;font-size:13px;color:#68686a}
+.sc-to{margin-top:10px;font-size:15px;font-weight:700;line-height:1.35}.sc-to span{font-weight:500;color:#68686a;font-size:13px}
+.sc-sal{margin-top:26px;font-size:17px;font-weight:700}
+.sc-body p{font-size:14px;line-height:1.62;margin:12px 0 0;color:#2e2e30}
+.sc-box{margin:22px 0 8px;border:1px solid #e6dcdd;border-radius:12px;padding:18px 20px;background:#fbf6f6}
+.sc-bt{font-size:12.5px;font-weight:700;color:#aa394b;margin-bottom:12px}
+.sc-ks{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.sc-k b{display:block;font-size:30px;font-weight:800;line-height:1.05;color:#232324}.sc-k span{display:block;font-size:12.5px;color:#4a4a4c;margin-top:5px;line-height:1.35}
+.sc-k em{display:block;font-style:normal;font-size:11.5px;color:#aa394b;margin-top:3px;font-weight:600}
+.sc-mod{margin-top:14px;padding-top:12px;border-top:1px solid #eadfe0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sc-mod span{font-size:12px;color:#68686a;margin-right:4px;flex-basis:100%}.sc-mod i{font-style:normal;font-size:12.5px;font-weight:600;background:#fff;border:1px solid #e6dcdd;border-radius:20px;padding:3px 10px}
+.sc-empty{background:#fff;border-style:dashed;border-color:#d8c7c9}.sc-empty .sc-k b{color:#aa394b}
+.sc-sig{margin-top:26px;display:flex;flex-direction:column;font-size:13.5px;color:#4a4a4c;width:260px}
+.sc-sig .sc-line{height:54px;border-bottom:1px solid #c9c4be;margin-bottom:8px}.sc-sig b{color:#232324;font-size:14.5px}
+.sc-foot{position:absolute;left:72px;right:72px;bottom:40px;padding-top:14px;border-top:1px solid #eee5e5;font-size:13px;color:#aa394b;font-weight:700}
+#scModal{position:fixed;inset:0;background:rgba(20,20,20,.72);z-index:9999;display:flex;flex-direction:column}
+#scModal .sc-bar{display:flex;gap:8px;align-items:center;padding:10px 14px;background:#232324;color:#fff;flex-wrap:wrap}
+#scModal .sc-scroll{flex:1;overflow:auto;padding:20px}#scModal .sc-scale{transform-origin:top left}
+#scModal .sc-page{margin:0 auto 18px;box-shadow:0 4px 24px rgba(0,0,0,.35)}`;
+function scEnsureCss(){ if(!document.getElementById('scCss')){ const st = document.createElement('style'); st.id = 'scCss'; st.textContent = SC_CSS; document.head.appendChild(st); } }
+function scCardHtml(){
+  const A = scLoad(), an = A.an, list = scPartners(an), nCu = list.filter(p => p.buc>0).length;
+  const ta = (k, rows) => `<textarea id="sc_${k}" rows="${rows}" style="width:100%;font:inherit;font-size:13px;line-height:1.5">${cuEsc(A[k])}</textarea>`;
+  return `<div class="card" id="scCard"><h2>Scrisori de sărbători</h2>
+    <div class="hint">O scrisoare A4 pentru fiecare partener, cu ce a însemnat pentru BOKAR în ${an}: focare vândute, modele, garanții, nivel. Cine n-a vândut încă primește o scrisoare de mulțumire pentru oferte. Le tipărești, le semnezi de mână și le pui în pachet. În texte, {an} devine ${an}, iar {anUrm} devine ${an+1}.</div>
+    <div class="field-row"><div class="field"><label>Anul</label><select id="scAn">${[an, an-1].map(y => `<option value="${y}"${y===an?' selected':''}>${y}</option>`).join('')}</select></div>
+      <div class="field"><label>Semnează</label><input id="sc_semnatar" value="${cuEsc(A.semnatar)}"></div><div class="field"><label>Sub semnătură</label><input id="sc_functie" value="${cuEsc(A.functie)}"></div></div>
+    <details style="margin:6px 0 12px"><summary style="cursor:pointer;font-weight:700">Editează textele scrisorilor</summary>
+      <p style="font-size:12.5px;margin:10px 0 4px"><b>Parteneri cu vânzări</b> · înainte de cifre</p>${ta('cu',5)}
+      <p style="font-size:12.5px;margin:10px 0 4px">după cifre</p>${ta('cuFinal',5)}
+      <p style="font-size:12.5px;margin:14px 0 4px"><b>Parteneri care au ofertat, fără vânzări</b> · înainte de cifre</p>${ta('fara',5)}
+      <p style="font-size:12.5px;margin:10px 0 4px">după cifre</p>${ta('faraFinal',5)}
+      <button class="btn btn-secondary cu-sm" id="scReset" type="button" style="margin-top:8px">Revino la textele inițiale</button></details>
+    <div style="font-size:12.5px;color:var(--stone);margin-bottom:6px">${list.length} parteneri activi · ${nCu} cu vânzări în ${an}, ${list.length-nCu} fără. Debifează cui nu trimiți.</div>
+    <div id="scList" style="max-height:220px;overflow:auto;border:1px solid var(--line,#e5e5e5);border-radius:8px;padding:6px 10px;margin-bottom:12px">${scListHtml(list)}</div>
+    <button class="btn btn-primary" id="scGo" type="button">Previzualizează scrisorile</button></div>`;
+}
+function scListHtml(list){
+  return list.length ? list.map(p => `<label style="display:flex;gap:8px;align-items:center;padding:4px 0;font-size:13px"><input type="checkbox" data-sc="${cuEsc(p.id)}" checked>
+    <span style="flex:1"><b>${cuEsc(p.firma)}</b>${p.firma!==p.nume?` <span style="color:var(--stone)">· ${cuEsc(p.nume)}</span>`:''}</span>
+    <span style="font-size:12px;color:${p.buc?'var(--ok,#1e6b39)':'var(--stone)'}">${p.buc ? `${p.buc} ${p.buc===1?'focar':'focare'}` : (p.leads ? `${p.leads} oferte, fără vânzări` : 'fără vânzări')}</span></label>`).join('')
+    : '<p style="color:var(--stone);font-size:13px">Niciun partener activ.</p>';
+}
+function scBindCard(){
+  const go = document.getElementById('scGo'); if(!go) return;
+  const rd = () => { ['cu','cuFinal','fara','faraFinal','semnatar','functie'].forEach(k => { const el = document.getElementById('sc_'+k); if(el) SC[k] = el.value; }); scSave(); };
+  ['cu','cuFinal','fara','faraFinal','semnatar','functie'].forEach(k => { const el = document.getElementById('sc_'+k); if(el) el.oninput = rd; });
+  document.getElementById('scAn').onchange = e => { SC.an = +e.target.value; document.getElementById('scList').innerHTML = scListHtml(scPartners(SC.an)); };
+  document.getElementById('scReset').onclick = () => { Object.keys(SC_TXT_DEF).forEach(k => { SC[k] = SC_TXT_DEF[k]; const el = document.getElementById('sc_'+k); if(el) el.value = SC[k]; }); scSave(); };
+  go.onclick = () => { rd(); const ids = [...document.querySelectorAll('#scList [data-sc]:checked')].map(x => x.dataset.sc);
+    const list = scPartners(SC.an).filter(p => ids.includes(p.id)); if(!list.length){ alert('Bifează cel puțin un partener.'); return; } scOpen(list, SC.an); };
+}
+function scOpen(list, an){
+  scEnsureCss();
+  const pages = list.map(p => scPage(p, an));
+  const old = document.getElementById('scModal'); if(old) old.remove();
+  const m = document.createElement('div'); m.id = 'scModal';
+  m.innerHTML = `<div class="sc-bar"><b style="margin-right:auto">Scrisori de sărbători ${an} · ${pages.length} ${pages.length===1?'pagină':'pagini'}</b>
+    <button class="btn btn-primary" id="scPdf" type="button">Descarcă PDF pentru tipar</button><button class="btn btn-secondary" id="scX" type="button">Închide</button></div>
+    <div class="sc-scroll"><div class="sc-scale">${pages.join('')}</div></div>`;
+  document.body.appendChild(m);
+  const sc = m.querySelector('.sc-scale'), fit = () => { const w = m.querySelector('.sc-scroll').clientWidth - 40, k = Math.min(1, w/SC_W);
+    sc.style.transform = `scale(${k})`; sc.style.width = SC_W+'px'; sc.style.height = (pages.length*(SC_H+18)*k)+'px'; sc.style.marginLeft = Math.max(0,(w-SC_W*k)/2)+'px'; };
+  fit(); window.addEventListener('resize', fit);
+  m.querySelector('#scX').onclick = () => { window.removeEventListener('resize', fit); m.remove(); };
+  m.querySelector('#scPdf').onclick = () => scPdf(pages, an);
+}
+async function scPdf(pages, an){
+  if(!window.jspdf || !window.html2canvas){ alert('Generatorul PDF nu s-a încărcat. Verifică internetul și reîncarcă pagina.'); return; }
+  const host = document.createElement('div'); host.style.cssText = `position:fixed;left:-20000px;top:0;width:${SC_W}px`; document.body.appendChild(host);
+  const pdf = new window.jspdf.jsPDF({ unit:'mm', format:'a4', orientation:'portrait' });
+  try{
+    try{ if(document.fonts && document.fonts.ready) await document.fonts.ready; }catch(e){}
+    for(let i=0;i<pages.length;i++){
+      cuOverlay(`Se generează PDF-ul… pagina ${i+1} din ${pages.length}`);
+      host.innerHTML = pages[i];
+      await Promise.all([...host.querySelectorAll('img')].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
+      const cv = await window.html2canvas(host.firstElementChild, { scale:2.5, backgroundColor:'#ffffff', useCORS:true, width:SC_W, height:SC_H });
+      if(i) pdf.addPage('a4', 'portrait');
+      pdf.addImage(cv.toDataURL('image/jpeg', 0.93), 'JPEG', 0, 0, 210, 297);
+    }
+    pdf.save(`Scrisori-sarbatori-BOKAR-${an}.pdf`);
+  }catch(e){ console.error(e); alert('Nu am putut genera PDF-ul.'); }
+  finally{ host.remove(); cuOverlayClose(); }
 }
 
 /* ================= PROFORMĂ SMARTBILL PENTRU COMENZILE PARTENERILOR =================
