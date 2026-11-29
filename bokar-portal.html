@@ -5290,6 +5290,11 @@ function poDesc(l, lang){
     if(l.lr) sp.push(`${ro?'Latura':T.side}: ${l.lr} (${sideTxt(l.lr)})`);
     return { item:`${g.nume} ${l.size}`, spec:sp.join(' · ') };
   }
+  if(l.tip==='firida' && l.cod==='CUSTOM'){
+    const tip = l.split ? 'SPLIT' : 'MONO';
+    return { item:`BOKAR ${tip} — ${ro?'dimensiuni personalizate':T===PO_T.ua?'індивідуальний розмір':'custom size'}`,
+      spec:`${ro?'Dimensiuni (L × A × Î)':T.dims+' (W × D × H)'}: ${l.w} × ${l.d} × ${l.h}${l.split?` · ${ro?'cu diafragmă la mijloc':T.divider}`:''}` };
+  }
   if(l.tip==='firida'){
     const f = PO_FIRIDE.find(x => x[0]===l.cod) || [l.cod,''];
     return { item:`BOKAR ${f[0]}`, spec:`${ro?'Dimensiuni':T.dims}: ${f[1]}${f[2]?` · ${ro?'cu diafragmă la mijloc':T.divider}`:''}` };
@@ -5363,6 +5368,15 @@ function poRenderForm(el){
             <div class="po-pn"><b>${cuEsc(f[0])}</b><small>${cuEsc(f[1])} mm${f[2]?' · cu diafragmă':''}</small></div>
             <div class="po-opts"><input class="po-in po-q" data-k="q" type="number" min="1" value="1">
               <button class="btn btn-primary cu-sm" type="button" data-add="firida">Adaugă</button></div></div>`).join('')}
+          <div class="po-prod" data-cod="CUSTOM" style="flex-wrap:wrap">
+            <div class="po-pn"><b>Dimensiuni personalizate</b><small>lățime × adâncime × înălțime, în mm</small></div>
+            <div class="po-opts" style="flex-wrap:wrap">
+              <input class="po-in" data-k="w" type="number" min="100" step="10" placeholder="Lățime" style="width:84px" aria-label="Lățime (mm)">
+              <input class="po-in" data-k="d" type="number" min="100" step="10" placeholder="Adâncime" style="width:92px" aria-label="Adâncime (mm)">
+              <input class="po-in" data-k="h" type="number" min="100" step="10" placeholder="Înălțime" style="width:88px" aria-label="Înălțime (mm)">
+              <select class="po-in" data-k="split" aria-label="Diafragmă"><option value="">MONO</option><option value="1">SPLIT (cu diafragmă)</option></select>
+              <input class="po-in po-q" data-k="q" type="number" min="1" value="1">
+              <button class="btn btn-primary cu-sm" type="button" data-add="firida">Adaugă</button></div></div>
         </div>
         <div class="card"><h2>Rame</h2>
           <div class="po-prod" data-rama="1"><div class="po-pn"><b>Ramă pentru focar</b><small>ex. Frame 7050</small></div>
@@ -5415,6 +5429,11 @@ function poRenderForm(el){
     if(t==='focar'||t==='soba') l = { tip:t, slug:row.dataset.slug, var:v('var'), lr:v('lr'), nuanta:v('nuanta') };
     else if(t==='grila') l = { tip:t, fam:row.dataset.fam, size:v('size'), cul:v('cul'), lr:v('lr') };
     else if(t==='rama') l = { tip:t, slug:v('slug') };
+    else if(t==='firida' && row.dataset.cod==='CUSTOM'){
+      const w = Math.round(+v('w')||0), d = Math.round(+v('d')||0), h = Math.round(+v('h')||0);
+      if(!(w>=100 && d>=100 && h>=100) || w>3000 || d>1000 || h>3000){ alert('Completează lățimea, adâncimea și înălțimea în mm (ex. 400 × 300 × 1200).'); return; }
+      l = { tip:t, cod:'CUSTOM', w, d, h, split:v('split')==='1' };
+    }
     else l = { tip:t, cod:row.dataset.cod };
     const same = c.lines.find(x => JSON.stringify(Object.assign({}, x, { q:0, nota:'' }))===JSON.stringify(Object.assign({}, l, { q:0, nota:'' })));
     if(same) same.q += q; else c.lines.push(Object.assign(l, { q, nota:'' }));
