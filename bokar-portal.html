@@ -1117,6 +1117,7 @@ document.getElementById('vanzareForm').onsubmit = async function(e){
       if(!unitSnap.empty){
         await db.collection('unitati').doc(unitSnap.docs[0].id).update({ status:'vandut', dataVanzare: data });
       }
+      await srCascade([serie], { data });
     }
 
     document.getElementById('vanzareSuccess').classList.add('show');
@@ -1217,6 +1218,7 @@ document.getElementById('dealerActionForm').onsubmit = async function(e){
     const serii = ids.map(id => ((CACHE.unitati||[]).find(u => u.id===id)||{}).serie).filter(Boolean);
     const ref = await db.collection('dealeriComenzi').add({ dealer, judet, model, varianta, cantitate, valoare, data, nota, status:'aprobata', serii });
     await unitsToPartner(ids, dealer, data, ref.id);
+    await srCascade(serii, { data });
     document.getElementById('cdSuccess').textContent = `Comandă înregistrată cu succes.${serii.length?` ${serii.length} ${serii.length===1?'serie a ieșit':'serii au ieșit'} din stoc către ${dealer}.`:''}`;
     document.getElementById('cdSuccess').classList.add('show');
     this.reset();
@@ -1286,6 +1288,7 @@ document.getElementById('garantieActionForm').onsubmit = async function(e){
     if(!unitSnap.empty){
       await db.collection('unitati').doc(unitSnap.docs[0].id).update({ status:'vandut', dataVanzare: dataMontaj });
     }
+    await srCascade([serie], { data:dataCumparare, factura });
 
     document.getElementById('gSuccess').classList.add('show');
     try{ await generareCertificatGarantiePDF(garantieData); }catch(pdfErr){ console.error('Eroare generare PDF', pdfErr); }
@@ -2150,7 +2153,7 @@ async function approveCerere(id, approve, unitIds){
     const c = (CACHE.cereriInAsteptare||[]).find(x => x.id===id) || {};
     if(approve && unitIds && unitIds.length) upd.serii = unitIds.map(u => ((CACHE.unitati||[]).find(x => x.id===u)||{}).serie).filter(Boolean);
     await db.collection('dealeriComenzi').doc(id).update(upd);
-    if(approve && unitIds && unitIds.length) await unitsToPartner(unitIds, c.dealer, cuToday(), id);
+    if(approve && unitIds && unitIds.length){ await unitsToPartner(unitIds, c.dealer, cuToday(), id); await srCascade(upd.serii, { data:cuToday() }); }
     loadAll();
   }catch(err){
     console.error(err);
@@ -2909,6 +2912,7 @@ function renderOverview(){
   const { oferte, dealeriComenzi, vanzariDirecte, garantii, importuri } = CACHE;
   const vCust = CACHE.vanzariCustodie || [];
   const el = document.getElementById('overviewContent');
+  setTimeout(() => { const old = document.getElementById('srCard'); if(old) old.remove(); el.insertAdjacentHTML('afterbegin', srCardHtml()); srBindCard(); }, 0);
   const ofertateCastigate = oferte.filter(o => o.status === 'castigat');
 
   const unitatiDealer = dealeriComenzi.reduce((s,o)=>s+(Number(o.cantitate)||0),0);
@@ -3756,6 +3760,7 @@ async function cxAloca(c){
     const noi = ids.map(id => ((CACHE.unitati||[]).find(u => u.id===id)||{}).serie).filter(Boolean);
     await unitsToPartner(ids, c.dealer, c.data, c.id);
     await db.collection('dealeriComenzi').doc(c.id).update({ serii:[...(c.serii||[]), ...noi] });
+    await srCascade(noi, { data:c.data });
     PFM.cxId = null;
     alert(`Gata ✓ ${noi.join(', ')} ${noi.length===1?'a ieșit':'au ieșit'} din stoc către ${c.dealer}, pe comanda existentă.`);
     loadAll();
@@ -4734,13 +4739,9 @@ async function cuSetProd(c, i, stare){
       dataAct = aaParseData(dv); if(!dataAct){ alert('Data nu e validă. Scrie-o ca 16.11.2026.'); return; } }
   }else if(!confirm(`Marchezi ca retras „${p.m}” (${p.s})? Produsul revine pe stoc și se emite un act adițional de retragere, care apare în contul partenerului.`)) return;
   const zi = dataAct || cuToday();
-  const prods = JSON.parse(JSON.stringify(c.prods)); prods[i].stare = stare; prods[i].dataStare = zi;
-  const upd = { prods }; if(stare==='vandut') upd.ultimaVanzare = (c.ultimaVanzare && c.ultimaVanzare > zi) ? c.ultimaVanzare : zi;
   try{
-    try{ upd.acte = await aaEmit(Object.assign({}, c, upd), [i], stare==='vandut' ? 'vanzare' : 'retragere', fact, zi); }
-    catch(e){ console.error('act adițional', e); alert('Produsul se marchează, dar actul adițional nu s-a putut emite. Încearcă din nou din detaliile contractului.'); }
-    await db.collection('custodii').doc(c.id).update(upd);
-    await cuSyncUnits(Object.assign({}, c, upd));
+    const nc = await cuApplyStare(c, i, stare, fact, zi);
+    await srCheckClose(nc);
     await loadAll();
   }catch(e){ console.error(e); alert('Nu am putut salva. Verifică conexiunea.'); }
 }
@@ -4762,6 +4763,132 @@ async function cuDelete(c){
     CU.view = 'list'; await loadAll();
   }catch(e){ console.error(e); alert('Nu am putut șterge. Verifică conexiunea.'); }
 }
+/* ================= LEGĂTURA ÎNTRE ÎNREGISTRĂRI, PE SERIA DE ȘASIU =================
+   O serie poate apărea în: stoc (unitati), custodii (prods), comenzi parteneri (serii), vânzări directe, garanții, reclamații.
+   - după orice vânzare pe o serie, dacă seria e încă „în showroom” într-o custodie, propunem s-o marcăm vândută din custodie (cu act adițional);
+   - când într-o custodie nu mai rămâne niciun produs expus, propunem încheierea contractului;
+   - „Urmărire serii” (Prezentare generală): istoricul complet al unei serii + lista neconcordanțelor, cu buton de rezolvare. */
+const srNorm = s => String(s||'').trim().toUpperCase();
+const srCustActiva = c => c && c.tip!=='comision' && (c.status==='activ' || c.status==='trimis');
+function srInShowroom(serie){
+  const S = srNorm(serie); if(!S) return null;
+  for(const c of (CACHE.custodii||[])){ if(!srCustActiva(c)) continue;
+    const i = (c.prods||[]).findIndex(p => srNorm(p.s)===S && (p.stare||'expus')==='expus'); if(i>=0) return { c, i }; }
+  return null;
+}
+/* aplică o stare unui produs din custodie, fără întrebări; întoarce contractul actualizat */
+async function cuApplyStare(c, i, stare, fact, zi){
+  zi = zi || cuToday();
+  const prods = JSON.parse(JSON.stringify(c.prods)); prods[i].stare = stare; prods[i].dataStare = zi;
+  const upd = { prods }; if(stare==='vandut') upd.ultimaVanzare = (c.ultimaVanzare && c.ultimaVanzare > zi) ? c.ultimaVanzare : zi;
+  try{ upd.acte = await aaEmit(Object.assign({}, c, upd), [i], stare==='vandut' ? 'vanzare' : 'retragere', fact||'', zi); }
+  catch(e){ console.error('act adițional', e); alert('Produsul se marchează, dar actul adițional nu s-a putut emite. Încearcă din nou din detaliile contractului.'); }
+  await db.collection('custodii').doc(c.id).update(upd);
+  const nc = Object.assign({}, c, upd); await cuSyncUnits(nc);
+  const k = (CACHE.custodii||[]).findIndex(x => x.id===c.id); if(k>=0) CACHE.custodii[k] = nc;
+  return nc;
+}
+/* dacă în custodie nu mai e nimic expus, propune încheierea */
+async function srCheckClose(c){
+  if(!srCustActiva(c) || !(c.prods||[]).length || cuExpuse(c).length) return false;
+  const v = c.prods.filter(p => p.stare==='vandut').length, r = c.prods.filter(p => p.stare==='retras').length;
+  if(!confirm(`În custodia ${c.nr||''} (${(c.dz&&c.dz.firma)||c.dealerName||''}) nu mai e niciun produs expus: ${v} ${v===1?'vândut':'vândute'}${r?`, ${r} ${r===1?'retras':'retrase'}`:''}.\n\nÎnchei contractul acum? Nu se mai emite niciun act, toate produsele au deja act adițional.`)) return false;
+  try{ await db.collection('custodii').doc(c.id).update({ status:'incheiat', closedAt:cuToday() }); return true; }
+  catch(e){ console.error(e); alert('Nu am putut încheia contractul. Verifică conexiunea.'); return false; }
+}
+/* după o vânzare pe serii: le scoate din custodie (cu act adițional), apoi propune încheierea custodiilor golite */
+async function srCascade(serii, ctx){
+  ctx = ctx || {};
+  const gas = [...new Set((serii||[]).map(srNorm).filter(Boolean))].map(s => Object.assign({ s }, srInShowroom(s)||{})).filter(x => x.c);
+  if(!gas.length) return;
+  const lista = gas.map(x => `• ${x.s} (${x.c.prods[x.i].m}) – la ${(x.c.dz&&x.c.dz.firma)||x.c.dealerName||''}, custodia ${x.c.nr||''}`).join('\n');
+  if(!confirm(`${gas.length===1?'Seria vândută e':'Seriile vândute sunt'} încă în showroom, într-o custodie:\n\n${lista}\n\nLe marchez ca vândute din custodie? Pentru fiecare se emite actul adițional, care apare în contul partenerului.`)) return;
+  let fact = ctx.factura || '';
+  if(!fact){ const f = prompt('Numărul facturii pentru actul adițional (opțional, ex: ART 0512):', ''); if(f===null) return; fact = f.trim().slice(0,40); }
+  const zi = ctx.data || cuToday(), atinse = new Set();
+  for(const x of gas){
+    const c = (CACHE.custodii||[]).find(y => y.id===x.c.id) || x.c, i = (c.prods||[]).findIndex(p => srNorm(p.s)===x.s && (p.stare||'expus')==='expus');
+    if(i<0) continue;
+    try{ await cuApplyStare(c, i, 'vandut', fact, zi); atinse.add(c.id); }catch(e){ console.error(e); alert(`Nu am putut scoate ${x.s} din custodie.`); }
+  }
+  for(const id of atinse){ const c = (CACHE.custodii||[]).find(y => y.id===id); if(c) await srCheckClose(c); }
+}
+/* ---------- neconcordanțe ---------- */
+function srVandute(){   // seria → { data, unde }
+  const m = {};
+  const put = (s, data, unde) => { const S = srNorm(s); if(S && !m[S]) m[S] = { data:String(data||'').slice(0,10), unde }; };
+  (CACHE.dealeriComenzi||[]).forEach(o => (o.serii||[]).forEach(s => put(s, o.data, `comanda ${o.dealer||''}`)));
+  (CACHE.vanzariDirecte||[]).forEach(v => put(v.serie, v.data, `vânzare directă ${v.client||''}`));
+  (CACHE.garantii||[]).forEach(g => put(g.serie, g.dataCumparare||g.dataMontaj, `garanție ${g.clientNume||''}`));
+  return m;
+}
+function srIssues(){
+  const out = [], vand = srVandute();
+  (CACHE.custodii||[]).filter(srCustActiva).forEach(c => {
+    (c.prods||[]).forEach((p,i) => { const S = srNorm(p.s); if((p.stare||'expus')==='expus' && S && vand[S])
+      out.push({ tip:'custVand', key:`cv|${c.id}|${i}`, cid:c.id, s:S, data:vand[S].data,
+        text:`<b>${cuEsc(S)}</b> apare ca vândută (${cuEsc(vand[S].unde)}${vand[S].data?`, ${cuDRo(vand[S].data)}`:''}), dar în custodia ${cuEsc(c.nr||'')} e încă expusă la ${cuEsc((c.dz&&c.dz.firma)||c.dealerName||'')}.`,
+        btn:'Marchează vândută din custodie' }); });
+    if(c.status==='activ' && (c.prods||[]).length && !cuExpuse(c).length)
+      out.push({ tip:'custInch', key:`ci|${c.id}`, cid:c.id, text:`Custodia <b>${cuEsc(c.nr||'')}</b> (${cuEsc((c.dz&&c.dz.firma)||c.dealerName||'')}) nu mai are niciun produs expus, dar e încă activă.`, btn:'Închei custodia' });
+  });
+  const dejaCust = new Set(out.filter(x => x.tip==='custVand').map(x => x.s));
+  (CACHE.unitati||[]).forEach(u => { const S = srNorm(u.serie); if(S && u.status!=='vandut' && vand[S] && !dejaCust.has(S))
+    out.push({ tip:'unitVand', key:`uv|${u.id}`, uid:u.id, s:S, data:vand[S].data,
+      text:`<b>${cuEsc(S)}</b> e încă pe stoc, deși apare în ${cuEsc(vand[S].unde)}.`, btn:'Scoate din stoc ca vândută' }); });
+  return out;
+}
+async function srFix(key){
+  const it = srIssues().find(x => x.key===key); if(!it) return loadAll();
+  try{
+    if(it.tip==='custVand'){ await srCascade([it.s], { data:it.data }); }
+    else if(it.tip==='custInch'){ const c = (CACHE.custodii||[]).find(x => x.id===it.cid); if(c) await srCheckClose(c); }
+    else if(it.tip==='unitVand'){ await db.collection('unitati').doc(it.uid).update({ status:'vandut', dataVanzare:it.data||cuToday(), showroom:firebase.firestore.FieldValue.delete() });
+      await srCascade([it.s], { data:it.data }); }
+  }catch(e){ console.error(e); alert('Nu am putut rezolva. Verifică conexiunea.'); }
+  await loadAll();
+}
+/* ---------- istoricul unei serii ---------- */
+async function srHistory(serie){
+  const S = srNorm(serie), ev = [];
+  const add = (data, ce, det) => ev.push({ data:String(data||'').slice(0,10), ce, det });
+  (CACHE.unitati||[]).filter(u => srNorm(u.serie)===S).forEach(u => {
+    add(u.dataImport, 'Intrat pe stoc', `${u.model||''} ${u.varianta||''}`.trim() + (u.costAchizitie?` · cost ${cuFmt(u.costAchizitie)} €`:''));
+    add('', 'Starea în stoc acum', u.status==='vandut' ? `vândută${u.partener?` către ${u.partener}`:''}${u.dataVanzare?` (${cuDRo(u.dataVanzare)})`:''}` : u.showroom ? `în showroom la ${u.showroom}` : 'pe stoc la Flamart'); });
+  (CACHE.custodii||[]).forEach(c => (c.prods||[]).forEach(p => { if(srNorm(p.s)!==S) return; const f = (c.dz&&c.dz.firma)||c.dealerName||'';
+    add(c.data, `Dat în custodie · ${c.nr||'ciornă'}`, `${f} · contract ${c.status==='incheiat'?'încheiat':c.status==='activ'?'activ':c.status==='trimis'?'la semnat':'ciornă'}`);
+    if(p.stare && p.stare!=='expus') add(p.dataStare, p.stare==='vandut' ? 'Vândut din custodie' : 'Retras din custodie', f);
+    (c.acte||[]).filter(a => (a.items||[]).some(it => srNorm(it.s)===S)).forEach(a => add(a.data, `Act adițional ${a.nr}`, `${a.tip==='vanzare'?'vânzare':'retragere'}${a.factura?` · factura ${a.factura}`:''} · ${a.status==='semnat'?'semnat':'nesemnat'}`)); }));
+  (CACHE.dealeriComenziToate||CACHE.dealeriComenzi||[]).filter(o => (o.serii||[]).some(s => srNorm(s)===S)).forEach(o => add(o.data, 'Comandă partener', `${o.dealer||''} · ${o.model||''} · ${o.status||'aprobata'}`));
+  (CACHE.vanzariDirecte||[]).filter(v => srNorm(v.serie)===S).forEach(v => add(v.data, 'Vânzare directă', `${v.client||''}${v.judet?`, ${v.judet}`:''}`));
+  (CACHE.garantii||[]).filter(g => srNorm(g.serie)===S).forEach(g => add(g.dataMontaj, 'Garanție înregistrată', `${g.clientNume||''}${g.judet?`, ${g.judet}`:''} · montator ${g.montator||'—'} · expiră ${cuDRo(g.dataExpirare)} · de ${g.inregistratDe||''}`));
+  try{ if(!RP.recl) RP.recl = await safeGetAll('reclamatii'); }catch(e){}
+  (RP.recl||[]).filter(r => srNorm(r.serie)===S).forEach(r => add(r.data||r.created, r.tip==='feedback'?'Feedback':'Reclamație', `${r.categorie||''} · ${r.partener||''} · ${r.status||''}`));
+  ev.sort((a,b) => (a.data||'9999').localeCompare(b.data||'9999'));
+  return ev;
+}
+function srCardHtml(){
+  const iss = srIssues();
+  return `<div class="card" id="srCard"><h2>Urmărire serii${iss.length?` <span class="nt-badge">${iss.length}</span>`:''}</h2>
+    <div class="field-row"><div class="field" style="flex:3"><label>Caută o serie de șasiu</label>
+      <input id="srQ" list="srList" placeholder="BOKAR-2026-0405-7550L-01610" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase;font-family:ui-monospace,Menlo,monospace">
+      <datalist id="srList">${[...new Set((CACHE.unitati||[]).map(u => srNorm(u.serie)).filter(Boolean))].map(s => `<option value="${cuEsc(s)}">`).join('')}</datalist></div>
+      <div class="field" style="flex:0 0 auto;align-self:flex-end"><button class="btn btn-secondary" id="srGo" type="button">Arată istoricul</button></div></div>
+    <div id="srOut"></div>
+    ${iss.length ? `<h3 style="margin:16px 0 6px;font-size:15px">De pus în ordine</h3><div class="nt-list">${iss.map(x => `<div class="nt-item"><div class="nt-t">${x.text}</div><button class="btn btn-secondary cu-sm" type="button" data-srfix="${cuEsc(x.key)}">${x.btn}</button></div>`).join('')}</div>`
+      : '<p class="hint" style="margin:10px 0 0">Toate seriile sunt în ordine: stocul, custodiile, comenzile, vânzările și garanțiile se potrivesc.</p>'}
+  </div>`;
+}
+function srBindCard(){
+  const go = document.getElementById('srGo'); if(!go) return;
+  const run = async () => { const S = srNorm(document.getElementById('srQ').value), out = document.getElementById('srOut'); if(!S){ out.innerHTML = ''; return; }
+    const ev = await srHistory(S);
+    out.innerHTML = ev.length ? `<div style="overflow-x:auto;margin-top:8px"><table><thead><tr><th>Data</th><th>Ce s-a întâmplat</th><th>Detalii</th></tr></thead><tbody>${ev.map(x => `<tr><td style="white-space:nowrap">${x.data?cuDRo(x.data):'—'}</td><td><b>${cuEsc(x.ce)}</b></td><td>${cuEsc(x.det)}</td></tr>`).join('')}</tbody></table></div>`
+      : `<p class="hint" style="margin:8px 0 0">Seria ${cuEsc(S)} nu apare nicăieri în portal.</p>`; };
+  go.onclick = run; document.getElementById('srQ').onkeydown = e => { if(e.key==='Enter'){ e.preventDefault(); run(); } };
+  document.querySelectorAll('[data-srfix]').forEach(b => b.onclick = async () => { b.disabled = true; await srFix(b.dataset.srfix); });
+}
+
 /* ---------- acte adiționale la scoaterea din custodie ----------
    La fiecare produs scos din custodie (vândut = facturat, retras, sau rămas la încheierea custodiei)
    se emite un act adițional la contract. Stă în contract (c.acte), deci partenerul îl vede în contul lui
