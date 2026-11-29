@@ -230,3 +230,51 @@ $$('[data-ask]').forEach(b => b.onclick = () => { const m = openLead(null, b.dat
     finally{ btn.disabled = false; btn.textContent = 'Trimite cererea'; }
   };
 })();
+
+/* ===== Tema de Crăciun: pornește singură între 1 decembrie și 7 ianuarie (previzualizare: ?craciun=1) =====
+   Bandă subțire deasupra meniului + ninsoare discretă peste banda roșie de pe prima pagină. */
+(function(){
+  const q = new URLSearchParams(location.search), d = new Date(), m = d.getMonth()+1, z = d.getDate();
+  const activ = q.get('craciun')==='1' || m===12 || (m===1 && z<=7);
+  if(!activ || q.get('craciun')==='0') return;
+  const an = m>=11 ? d.getFullYear()+1 : d.getFullYear();
+  const css = `
+  .xm-bar{background:var(--cream);color:var(--red-deep);font-size:13.5px;font-weight:600;line-height:1.4;border-bottom:1px solid rgba(170,57,75,.15)}
+  .xm-bar .wrap{display:flex;align-items:center;justify-content:center;gap:10px;padding-block:8px;text-align:center;position:relative}
+  .xm-bar svg{flex:0 0 auto;width:15px;height:15px}
+  .xm-bar button{position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:0;cursor:pointer;color:var(--red-deep);font-size:18px;line-height:1;padding:4px 6px;opacity:.7}
+  .xm-bar button:hover{opacity:1}
+  @media (max-width:560px){.xm-bar{font-size:12.5px}.xm-bar .wrap{padding-right:34px;justify-content:flex-start;text-align:left}}
+  .xm-snow{position:absolute;inset:0;pointer-events:none;z-index:1}
+  .hero{position:relative}.hero .wrap{position:relative;z-index:2}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  const fulg = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M12 2l-2.5 2.5M12 2l2.5 2.5M12 22l-2.5-2.5M12 22l2.5-2.5"/></svg>';
+  let ascuns = false; try{ ascuns = localStorage.getItem('xm_ascuns')===String(an); }catch(e){}
+  const hdr = document.querySelector('.hdr');
+  if(hdr && !ascuns){
+    const b = document.createElement('div'); b.className = 'xm-bar'; b.setAttribute('role','note');
+    b.innerHTML = `<div class="wrap">${fulg}<span>Sărbători calde, în jurul focului. Crăciun fericit și La mulți ani ${an}, de la BOKAR România!</span><button type="button" aria-label="Închide mesajul">×</button></div>`;
+    hdr.parentNode.insertBefore(b, hdr);
+    b.querySelector('button').onclick = () => { b.remove(); try{ localStorage.setItem('xm_ascuns', String(an)); }catch(e){} };
+  }
+  const hero = document.querySelector('.hero');
+  if(!hero || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  const cv = document.createElement('canvas'); cv.className = 'xm-snow'; cv.setAttribute('aria-hidden','true'); hero.prepend(cv);
+  const ctx = cv.getContext('2d'); let W = 0, H = 0, dpr = 1, fl = [], vizibil = true, raf = 0;
+  function size(){ dpr = Math.min(2, window.devicePixelRatio||1); W = hero.clientWidth; H = hero.clientHeight;
+    cv.width = W*dpr; cv.height = H*dpr; cv.style.width = W+'px'; cv.style.height = H+'px'; ctx.setTransform(dpr,0,0,dpr,0,0);
+    const n = Math.round(Math.min(70, W*H/16000));
+    fl = Array.from({length:n}, () => nou(true)); }
+  function nou(oriunde){ const r = Math.random()*2.2+0.8; return { x:Math.random()*W, y:oriunde?Math.random()*H:-6, r, v:r*0.32+0.25, f:Math.random()*Math.PI*2, a:Math.random()*0.45+0.35 }; }
+  function pas(){
+    ctx.clearRect(0,0,W,H);
+    for(const p of fl){ p.y += p.v; p.f += 0.012; p.x += Math.sin(p.f)*0.35;
+      if(p.y > H+6){ Object.assign(p, nou(false)); }
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fillStyle = `rgba(255,255,255,${p.a})`; ctx.fill(); }
+    raf = vizibil ? requestAnimationFrame(pas) : 0;
+  }
+  size(); pas();
+  let t; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(size, 200); });
+  if('IntersectionObserver' in window) new IntersectionObserver(e => { vizibil = e[0].isIntersecting && !document.hidden; if(vizibil && !raf) raf = requestAnimationFrame(pas); }).observe(hero);
+  document.addEventListener('visibilitychange', () => { vizibil = !document.hidden; if(vizibil && !raf) raf = requestAnimationFrame(pas); });
+})();
