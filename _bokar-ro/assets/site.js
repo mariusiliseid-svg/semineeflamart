@@ -41,7 +41,7 @@ function track(name, params){
 function consentBanner(){
   let c = $('#consent');
   if(!c){ c = document.createElement('div'); c.id = 'consent'; c.className = 'consent'; c.setAttribute('role','dialog'); c.setAttribute('aria-label','Cookie-uri'); document.body.append(c); }
-  c.innerHTML = `<p>Folosim cookie-uri Google Analytics și Google Ads ca să vedem cum e folosit site-ul și ce campanii aduc cereri de ofertă. Le activăm doar dacă ești de acord. <a href="/confidentialitate/#cookie">Detalii</a></p>
+  c.innerHTML = `<p>Folosim cookie-uri pentru statistici și reclame, doar dacă ești de acord. <a href="/confidentialitate/#cookie">Detalii</a></p>
     <div class="acts"><button class="btn btn-red" type="button" data-c="1">Accept</button><button class="btn btn-line" type="button" data-c="0">Refuz</button></div>`;
   c.hidden = false;
   $$('[data-c]', c).forEach(b => b.onclick = () => { const ok = b.dataset.c==='1'; store.set('bk_consent', ok?'da':'nu'); c.hidden = true; if(ok) startTracking(); else if(gaReady) location.reload(); });
