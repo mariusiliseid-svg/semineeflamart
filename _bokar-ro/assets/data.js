@@ -15,7 +15,7 @@ const CONFIG = {
   /* Firma care operează site-ul (apare în Politica de confidențialitate și în subsol). Completează înainte de publicare. */
   operator: { denumire:'', cui:'', regCom:'', sediu:'' },
   /* Google Analytics 4 și Google Ads. Lasă gol până ai ID-urile; bannerul de cookie-uri apare doar când e completat cel puțin unul. */
-  ga4Id: '',          // ex. 'G-XXXXXXXXXX'
+  ga4Id: 'G-HD0E08NELD', // proprietatea GA4 „BOKAR România (bokar.ro)”, contul flamart.ro
   adsId: '',          // ex. 'AW-123456789'
   adsLeadLabel: '',   // eticheta conversiei „Cerere ofertă” din Google Ads
   tva: 0.21,             // prețurile din listă sunt fără TVA; pe site apar cu TVA
