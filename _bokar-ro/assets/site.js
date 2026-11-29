@@ -231,11 +231,11 @@ $$('[data-ask]').forEach(b => b.onclick = () => { const m = openLead(null, b.dat
   };
 })();
 
-/* ===== Tema de Crăciun: pornește singură între 1 decembrie și 7 ianuarie (previzualizare: ?craciun=1) =====
+/* ===== Tema de Crăciun: pornește singură în fiecare an pe 25 noiembrie și dispare după 13 ianuarie (previzualizare: ?craciun=1, oprire: ?craciun=0) =====
    Bandă subțire deasupra meniului + ninsoare discretă peste banda roșie de pe prima pagină. */
 (function(){
   const q = new URLSearchParams(location.search), d = new Date(), m = d.getMonth()+1, z = d.getDate();
-  const activ = q.get('craciun')==='1' || m===12 || (m===1 && z<=7);
+  const activ = q.get('craciun')==='1' || (m===11 && z>=25) || m===12 || (m===1 && z<=13);
   if(!activ || q.get('craciun')==='0') return;
   const an = m>=11 ? d.getFullYear()+1 : d.getFullYear();
   const css = `
