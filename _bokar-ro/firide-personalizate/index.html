@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Firidă pentru lemne pe dimensiunea ta — configurator | BOKAR România</title>
+<meta name="description" content="Configurează o firidă BOKAR din oțel de 2 mm pe dimensiunile tale: ramă, adâncime, polițe și culoare. Vezi schița cu cote pe loc și cere oferta.">
+<link rel="canonical" href="https://bokar.ro/firide-personalizate/">
+<meta name="theme-color" content="#aa394b">
+<meta property="og:type" content="website"><meta property="og:locale" content="ro_RO"><meta property="og:site_name" content="BOKAR România">
+<meta property="og:title" content="Firidă pentru lemne pe dimensiunea ta — configurator | BOKAR România"><meta property="og:description" content="Configurează o firidă BOKAR din oțel de 2 mm pe dimensiunile tale: ramă, adâncime, polițe și culoare. Vezi schița cu cote pe loc și cere oferta.">
+<meta property="og:url" content="https://bokar.ro/firide-personalizate/"><meta property="og:image" content="https://bokar.ro/img/p-firide.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/img/logo-icon.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="/assets/style.css?v=ck971404">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","@id":"https://bokar.ro/#org","name":"BOKAR România","url":"https://bokar.ro","logo":"https://bokar.ro/img/logo-bokar.png","email":"contact@flamart.ro","telephone":"+40757355813","brand":{"@type":"Brand","name":"BOKAR"}}</script>
+<style>
+.fz{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:40px;align-items:start}
+@media (max-width:900px){.fz{grid-template-columns:1fr}}
+.fz .form{grid-template-columns:repeat(2,minmax(0,1fr))}
+.fz fieldset{border:0;padding:0;margin:0;display:contents}
+.fz h3{grid-column:1/-1;font-size:15px;font-weight:800;margin:10px 0 -4px}
+.fz .hint{font-size:12.5px;color:var(--stone);font-weight:500;line-height:1.4}
+.fz-draw{position:sticky;top:90px;background:#fff;border:1px solid var(--line);border-radius:var(--rc);padding:16px}
+.fz-draw svg{display:block;width:100%;height:auto;max-height:70vh}
+.fz-spec{margin-top:12px;font-size:13.5px;line-height:1.55;color:#33333a}
+.fz-spec b{color:var(--ink,#0e0e0e)}
+.fz-err{margin-top:10px;font-size:13.5px;color:var(--red);font-weight:600}
+.fz-sw{display:flex;gap:8px;flex-wrap:wrap}
+.fz-sw label{flex-direction:row!important;align-items:center;gap:8px!important;border:1px solid var(--line);border-radius:999px;padding:8px 12px;cursor:pointer;font-weight:600!important}
+.fz-sw input[type=radio]{accent-color:var(--red);width:18px;height:18px;min-height:0;padding:0;margin:0;border:0;flex:0 0 auto;box-shadow:none}
+.fz-sw i{width:16px;height:16px;border-radius:50%;border:1px solid rgba(0,0,0,.2);display:inline-block}
+</style>
+</head>
+<body>
+<header class="hdr"><div class="wrap">
+  <a class="logo" href="/" aria-label="BOKAR România, acasă"><img src="/img/logo-bokar.png" alt="BOKAR" width="158" height="52"><span>România</span></a>
+  <button class="burger" type="button" aria-expanded="false" aria-controls="nav"><i aria-hidden="true"></i>Meniu</button>
+  <nav class="nav" id="nav" aria-label="Meniu principal"><a href="/">Acasă</a><a href="/focare/">Focare și sobe</a><a href="/accesorii/" aria-current="page">Grile și firide</a><a href="/garantie/">Verifică garanția</a><a href="/contact/">Contact</a>
+    <a class="b2b" href="/parteneri/">Parteneri B2B</a></nav></div></header>
+<main>
+  <section class="sec" style="padding-top:56px"><div class="wrap">
+    <span class="eyebrow" style="color:var(--red)">Firide la comandă</span>
+    <h1 style="font-size:clamp(32px,4.2vw,50px);font-weight:800;margin:12px 0 14px">Firidă pentru lemne pe dimensiunea ta</h1>
+    <p class="muted" style="max-width:62ch;margin-bottom:34px">Firidele BOKAR se fac din oțel de 2 mm, vopsit în câmp electrostatic. Scrie cotele de mai jos, vezi schița pe loc și trimite-ne cererea. O verificăm cu producătorul și revenim cu prețul și termenul.</p>
+    <div class="fz">
+      <form class="form" id="fz" novalidate>
+        <h3>Rama din față</h3>
+        <label>Lățime ramă (mm)<input id="fz_fw" type="number" inputmode="numeric" min="100" value="285"></label>
+        <label>Înălțime ramă (mm)<input id="fz_fh" type="number" inputmode="numeric" min="100" value="1560"></label>
+        <label class="full">Ramă și jos?<select id="fz_rj"><option value="">Nu, firida stă pe o bază (ramă doar pe laterale și sus)</option><option value="1">Da, ramă pe toate cele 4 laturi</option></select></label>
+        <h3>Corpul (partea care intră în perete)</h3>
+        <label>Lățime corp (mm)<input id="fz_w" type="number" inputmode="numeric" min="100" value="241"></label>
+        <label>Înălțime corp (mm)<input id="fz_h" type="number" inputmode="numeric" min="100" value="1540"></label>
+        <label>Adâncime totală (mm)<input id="fz_d" type="number" inputmode="numeric" min="100" value="298"><span class="hint">De la fața ramei până la spatele corpului.</span></label>
+        <label>Bucăți<input id="fz_q" type="number" inputmode="numeric" min="1" value="1"></label>
+        <h3>Polițe</h3>
+        <label class="full">Număr de polițe<select id="fz_np"><option value="0">Fără poliță</option><option value="1" selected>1 poliță</option><option value="2">2 polițe</option><option value="3">3 polițe</option><option value="4">4 polițe</option><option value="5">5 polițe</option></select></label>
+        <div class="full" id="fz_shelves" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px"></div>
+        <h3>Culoare</h3>
+        <div class="full fz-sw" role="radiogroup" aria-label="Culoare">
+          <label><input type="radio" name="fz_c" value="Negru" checked><i style="background:#1b1b1b"></i>Negru mat</label>
+          <label><input type="radio" name="fz_c" value="Alb"><i style="background:#fff"></i>Alb</label>
+          <label><input type="radio" name="fz_c" value="Cream"><i style="background:#efe6d2"></i>Cream</label>
+          <label><input type="radio" name="fz_c" value="RAL"><i style="background:conic-gradient(#aa394b,#e9b949,#3c7a5a,#2f5f9e,#aa394b)"></i>Altă nuanță RAL</label>
+        </div>
+        <label class="full" id="fz_ralBox" hidden>Cod RAL<input id="fz_ral" placeholder="ex. RAL 7016"></label>
+        <p class="full hint">Toate cotele sunt exterioare, cu tot cu tabla de 2 mm. Înălțimea polițelor se măsoară de la baza corpului până la fața de sus a poliței.</p>
+      </form>
+      <div class="fz-draw" aria-live="polite">
+        <div id="fz_svg"></div>
+        <div class="fz-spec" id="fz_spec"></div>
+        <div class="fz-err" id="fz_err" role="alert"></div>
+        <button class="btn btn-red" type="button" id="fz_go" style="width:100%;margin-top:14px">Cere ofertă pentru această firidă</button>
+        <p class="hint" style="margin-top:10px;text-align:center">Prețul depinde de dimensiuni și nuanță. Îți răspundem în 1–2 zile lucrătoare.</p>
+      </div>
+    </div>
+  </div></section>
+</main>
+<footer class="ftr"><div class="wrap">
+  <div><a class="logo" href="/"><img src="/img/logo-alb.png" alt="BOKAR" width="133" height="34"><span>România</span></a>
+    <p style="margin-top:14px;max-width:38ch">Focare și sobe din oțel pe lemne, cu garanție de 5 ani. Distribuit în România de Flamart.</p>
+    <div class="anpc"><a href="https://anpc.ro/ce-este-sal/" rel="noopener" target="_blank">ANPC · Soluționarea alternativă a litigiilor</a></div></div>
+  <div><h4>Produse</h4><a href="/focare/#drept">Focare drepte</a><a href="/focare/#colt">Focare de colț</a><a href="/focare/#ghilotina">Cu ghilotină</a><a href="/focare/#soba">Sobe</a><a href="/accesorii/">Grile de ventilație și firide</a></div>
+  <div><h4>Informații</h4><a href="/intrebari-frecvente/">Întrebări frecvente</a><a href="/garantie/">Verifică garanția</a><a href="/parteneri/">Devino partener BOKAR</a>
+    <a href="https://configurator.flamart.ro/bokar-portal.html">Portal parteneri</a><a href="/confidentialitate/">Politica de confidențialitate</a><button class="lnk" type="button" id="cookieSet" hidden>Setări cookie-uri</button></div>
+  <div><h4>Contact</h4><span>Str. Alecu Russo nr. 88, Bacău</span><a href="mailto:contact@flamart.ro">contact@flamart.ro</a><a href="tel:0757355813">0757 355 813</a></div>
+  <div class="legal">© 2026 BOKAR România. Imaginile și datele tehnice aparțin producătorului BOKAR. Prețurile sunt prețuri de listă recomandate, cu TVA inclus; oferta finală depinde de configurație și montaj.</div>
+  </div></footer>
+<script src="/assets/data.js?v=ck971404"></script>
+<script src="/assets/site.js?v=ck971404"></script>
+
+<script>
+/* Configurator firidă: aceleași reguli și aceeași schiță ca în comanda către BOKAR din portal */
+(function(){
+  const $i = id => document.getElementById(id), E = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let shelfVals = [580];
+  function shelvesUi(){
+    const n = +$i('fz_np').value, h = +$i('fz_h').value || 0, box = $i('fz_shelves');
+    if(shelfVals.length !== n) shelfVals = Array.from({length:n}, (_,i) => h ? Math.round(h*(i+1)/(n+1)) : '');
+    box.innerHTML = shelfVals.map((v,i) => `<label>Polița ${i+1} – de jos (mm)<input type="number" inputmode="numeric" data-s="${i}" value="${v}"></label>`).join('');
+    box.querySelectorAll('[data-s]').forEach(x => x.oninput = () => { shelfVals[+x.dataset.s] = +x.value || ''; draw(); });
+  }
+  function read(){
+    const N = id => Math.round(+$i(id).value || 0);
+    const l = { fw:N('fz_fw'), fh:N('fz_fh'), w:N('fz_w'), h:N('fz_h'), d:N('fz_d'), q:Math.max(1,N('fz_q')), rj:$i('fz_rj').value==='1', sp:shelfVals.map(Number) };
+    const c = (document.querySelector('[name=fz_c]:checked')||{}).value || 'Negru';
+    l.cul = c==='RAL' ? ($i('fz_ral').value.trim() || 'RAL (de precizat)') : c;
+    let err = '';
+    if(!l.w || !l.h || !l.d) err = 'Completează lățimea, înălțimea și adâncimea corpului.';
+    else if(l.w<100 || l.h<100 || l.d<100 || l.fw>3000 || l.fh>3000 || l.d>1000) err = 'Verifică dimensiunile: între 100 mm și 3 m (adâncimea maxim 1 m).';
+    else if(l.fw < l.w || l.fh < l.h) err = 'Rama trebuie să fie cel puțin cât corpul, în lățime și în înălțime.';
+    else if(l.sp.some(x => !(x>0 && x<l.h))) err = 'Completează înălțimea fiecărei polițe, între 0 și înălțimea corpului.';
+    else if(new Set(l.sp).size !== l.sp.length) err = 'Două polițe au aceeași înălțime.';
+    l.sp = [...l.sp].sort((a,b) => a-b);
+    return { l, err };
+  }
+  function svg(l){
+    const { fw, fh, w, h, d, sp, rj } = l;
+    const S = Math.max(fh + d, fw + d, 600), u = S/100, tx = 2.4*u, off = 7*u, gap = 22*u, t = Math.max(2, 0.7*u);
+    const ox = (fw-w)/2, oy = rj ? (fh-h)/2 : fh-h, x0 = fw + gap + 2*off, y0 = fh + gap + off;
+    const W = x0 + d + 3*off, H = y0 + d + 3*off + 4*u, ink = '#1a1a1a', dim = '#aa394b', thin = 0.28*u, med = 0.5*u;
+    const txt = (x, y, s, o) => `<text x="${x}" y="${y}" font-size="${(o&&o.fs)||tx}" font-family="Manrope,Arial,sans-serif" font-weight="${(o&&o.fw)||600}" fill="${(o&&o.c)||dim}" text-anchor="middle"${o&&o.rot?` transform="rotate(-90 ${x} ${y})"`:''}>${E(s)}</text>`;
+    const arrow = (x, y, a) => { const A = 1.6*u, B = 0.55*u, c = Math.cos(a), s = Math.sin(a); return `<path d="M${x} ${y} L${x-A*c+B*s} ${y-A*s-B*c} L${x-A*c-B*s} ${y-A*s+B*c}Z" fill="${dim}"/>`; };
+    const dimH = (xa, xb, yr, y, lb) => `<g stroke="${dim}" stroke-width="${thin}"><line x1="${xa}" y1="${yr}" x2="${xa}" y2="${y+(y<yr?-1:1)*u}"/><line x1="${xb}" y1="${yr}" x2="${xb}" y2="${y+(y<yr?-1:1)*u}"/><line x1="${xa}" y1="${y}" x2="${xb}" y2="${y}"/></g>${arrow(xa,y,Math.PI)}${arrow(xb,y,0)}${txt((xa+xb)/2, y-0.9*u, lb)}`;
+    const dimV = (ya, yb, xr, x, lb) => `<g stroke="${dim}" stroke-width="${thin}"><line x1="${xr}" y1="${ya}" x2="${x+(x<xr?-1:1)*u}" y2="${ya}"/><line x1="${xr}" y1="${yb}" x2="${x+(x<xr?-1:1)*u}" y2="${yb}"/><line x1="${x}" y1="${ya}" x2="${x}" y2="${yb}"/></g>${arrow(x,ya,-Math.PI/2)}${arrow(x,yb,Math.PI/2)}${txt(x-0.9*u, (ya+yb)/2, lb, {rot:true})}`;
+    const rect = (x, y, rw, rh, o) => `<rect x="${x}" y="${y}" width="${rw}" height="${rh}" fill="${(o&&o.fill)||'none'}" stroke="${ink}" stroke-width="${(o&&o.sw)||med}"/>`;
+    const sy = v => oy + h - v; let g = '';
+    g += rect(0,0,fw,fh,{fill:'#f4f4f4'}) + rect(ox,oy,w,h,{fill:'#fff'});
+    sp.forEach(v => { g += `<line x1="${ox}" y1="${sy(v)}" x2="${ox+w}" y2="${sy(v)}" stroke="${ink}" stroke-width="${1.2*u}"/>`; });
+    if(!rj) g += `<line x1="${-2*u}" y1="${fh+0.6*u}" x2="${fw+2*u}" y2="${fh+0.6*u}" stroke="${ink}" stroke-width="${thin}" stroke-dasharray="${0.8*u} ${0.8*u}"/>`;
+    g += dimH(ox, ox+w, oy, -off, w) + dimH(0, fw, 0, -2*off-tx, fw) + dimV(oy, oy+h, ox, -off, h) + dimV(0, fh, 0, -2*off-tx, fh);
+    if(sp.length){ const xs = ox + w - 3*u > ox + w/2 ? ox + w - 3*u : ox + w/2, pts = [0, ...sp]; for(let i=1;i<pts.length;i++) g += dimV(sy(pts[i]), sy(pts[i-1]), ox+w, xs, pts[i]-pts[i-1]); }
+    g += txt(fw/2, fh+off+1.2*u, 'VEDERE DIN FAȚĂ', {c:ink, fs:2.2*u, fw:800});
+    g += rect(x0,0,t,fh,{fill:ink,sw:thin}) + rect(x0+t,oy,d-t,h,{fill:'#fafafa'});
+    sp.forEach(v => { g += `<line x1="${x0+t}" y1="${sy(v)}" x2="${x0+d}" y2="${sy(v)}" stroke="${ink}" stroke-width="${med}" stroke-dasharray="${2*u} ${1.2*u}"/>`; });
+    g += dimH(x0, x0+d, oy+h, fh+off, d) + dimV(oy, oy+h, x0+d, x0+d+off, h) + txt(x0+d/2, -off, 'VEDERE LATERALĂ', {c:ink, fs:2.2*u, fw:800});
+    g += rect(ox,y0,w,d-t,{fill:'#fafafa'}) + rect(0,y0+d-t,fw,t,{fill:ink,sw:thin}) + dimH(0, fw, y0+d, y0+d+off, fw) + dimV(y0, y0+d, ox, -off, d) + txt(fw/2, y0+d+2*off+1.5*u, 'VEDERE DE SUS', {c:ink, fs:2.2*u, fw:800});
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-3*off-2*tx} ${-3*off-2*tx} ${W+3*off+2*tx} ${H+3*off+2*tx}" role="img" aria-label="Schița firidei cu cote">${g}</svg>`;
+  }
+  function specText(l){
+    const rs = (l.fw-l.w)/2, rt = l.rj ? (l.fh-l.h)/2 : l.fh-l.h;
+    return [`Firidă BOKAR pe comandă, ${l.q} buc.`, `Ramă: ${l.fw} × ${l.fh} mm (${l.rj ? 'pe toate 4 laturile' : 'doar laterale și sus, stă pe bază'})`,
+      `Corp: ${l.w} × ${l.h} mm, adâncime totală ${l.d} mm`, l.sp.length ? `Polițe: ${l.sp.length}, la ${l.sp.join(' / ')} mm de jos` : 'Fără poliță',
+      `Culoare: ${l.cul}`, `Întoarcere ramă: laterale ${+rs.toFixed(1)} mm, sus ${+rt.toFixed(1)} mm`, 'Tablă 2 mm'];
+  }
+  function draw(){
+    const { l, err } = read();
+    $i('fz_err').textContent = err; $i('fz_go').disabled = !!err;
+    if(err) return;
+    $i('fz_svg').innerHTML = svg(l);
+    const s = specText(l); $i('fz_spec').innerHTML = `<b>${E(s[0])}</b><br>` + s.slice(1).map(E).join('<br>');
+  }
+  document.querySelectorAll('#fz input, #fz select').forEach(x => x.addEventListener('input', () => {
+    if(x.name==='fz_c') $i('fz_ralBox').hidden = x.value!=='RAL';
+    draw(); }));
+  $i('fz_np').addEventListener('change', () => { shelfVals = []; shelvesUi(); draw(); });
+  $i('fz_go').onclick = () => {
+    const { l, err } = read(); if(err) return;
+    openLead(null, specText(l).join('\n') + '\n\nDetalii (opțional): ');
+    const v = document.getElementById('lmVar'); if(v) v.value = '';
+    if(typeof track==='function') track('configurator_firida', { value:l.q });
+  };
+  shelvesUi(); draw();
+})();
+</script>
+</body>
+</html>

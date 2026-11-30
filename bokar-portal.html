@@ -5299,9 +5299,10 @@ function poDesc(l, lang){
   }
   if(l.tip==='firida' && l.cod==='CUSTOM'){
     const D = poNicheDims(l), tip = D.split ? 'SPLIT' : 'MONO', ua = T===PO_T.ua, hs = D.sp.join(' / ');
-    const sp = ro ? [`tablă ${D.gt}`, `Ramă ${D.fw} × ${D.fh}`, `corp ${D.w} × ${D.h}`, `adâncime ${D.d}`, D.rj?'ramă pe 4 laturi':'fără ramă jos (stă pe bază)', D.split?`${D.sp.length===1?'poliță':D.sp.length+' polițe'} la ${hs} de jos`:'fără poliță', 'vezi schița']
-      : ua ? [`лист ${D.gt}`, `Рамка ${D.fw} × ${D.fh}`, `корпус ${D.w} × ${D.h}`, `глибина ${D.d}`, D.rj?'рамка з 4 сторін':'без рамки знизу (на основі)', D.split?`${D.sp.length===1?'полиця':D.sp.length+' полиці'} на ${hs} від низу`:'без полиці', 'див. креслення']
-      : [`sheet ${D.gt}`, `Frame ${D.fw} × ${D.fh}`, `body ${D.w} × ${D.h}`, `depth ${D.d}`, D.rj?'frame on 4 sides':'no bottom frame (stands on a base)', D.split?`${D.sp.length===1?'shelf':D.sp.length+' shelves'} at ${hs} from bottom`:'no shelf', 'see drawing'];
+    const culTxt = l.cul ? (ro ? l.cul : (T.col[l.cul] || l.cul)) : '';
+    const sp = ro ? [culTxt?`culoare ${culTxt}`:'', `tablă ${D.gt}`, `Ramă ${D.fw} × ${D.fh}`, `corp ${D.w} × ${D.h}`, `adâncime ${D.d}`, D.rj?'ramă pe 4 laturi':'fără ramă jos (stă pe bază)', D.split?`${D.sp.length===1?'poliță':D.sp.length+' polițe'} la ${hs} de jos`:'fără poliță', 'vezi schița']
+      : ua ? [culTxt?`колір ${culTxt}`:'', `лист ${D.gt}`, `Рамка ${D.fw} × ${D.fh}`, `корпус ${D.w} × ${D.h}`, `глибина ${D.d}`, D.rj?'рамка з 4 сторін':'без рамки знизу (на основі)', D.split?`${D.sp.length===1?'полиця':D.sp.length+' полиці'} на ${hs} від низу`:'без полиці', 'див. креслення']
+      : [culTxt?`colour ${culTxt}`:'', `sheet ${D.gt}`, `Frame ${D.fw} × ${D.fh}`, `body ${D.w} × ${D.h}`, `depth ${D.d}`, D.rj?'frame on 4 sides':'no bottom frame (stands on a base)', D.split?`${D.sp.length===1?'shelf':D.sp.length+' shelves'} at ${hs} from bottom`:'no shelf', 'see drawing'];
     return { item:`BOKAR ${tip} — ${ro?'dimensiuni personalizate':ua?'індивідуальний розмір':'custom size'}`, spec:`${ro?'mm':ua?'мм':'mm'}: ` + sp.filter(Boolean).join(' · ') };
   }
   if(l.tip==='firida'){
@@ -5385,6 +5386,8 @@ function poRenderForm(el){
               <label class="po-nf">Corp – lățime<input class="po-in" data-k="w" type="number" min="100" step="1" value="241"></label>
               <label class="po-nf">Corp – înălțime<input class="po-in" data-k="h" type="number" min="100" step="1" value="1540"></label>
               <label class="po-nf">Adâncime totală<input class="po-in" data-k="d" type="number" min="100" step="1" value="298"></label>
+              <label class="po-nf">Culoare<select class="po-in" data-k="cul"><option>Negru</option><option>Alb</option><option>Cream</option><option value="RAL">Altă nuanță RAL…</option></select></label>
+              <label class="po-nf" data-ralbox hidden>Cod RAL<input class="po-in" data-k="ral" placeholder="ex. RAL 7016"></label>
               <label class="po-nf">Grosime tablă<input class="po-in" data-k="t" type="number" min="1" max="6" step="0.5" value="2"></label>
               <label class="po-nf">Ramă jos<select class="po-in" data-k="rj"><option value="">Nu, stă pe bază (doar laterale + sus)</option><option value="1">Da, ramă pe toate 4 laturile</option></select></label>
               <label class="po-nf">Număr polițe<select class="po-in" data-k="np">${[0,1,2,3,4,5].map(n => `<option value="${n}"${n===1?' selected':''}>${n===0?'0 (MONO)':n}</option>`).join('')}</select></label>
@@ -5710,7 +5713,9 @@ function poNicheSvg(l, lang, px){
 function poNvRead(row){
   const v = k => { const i = row.querySelector(`[data-k="${k}"]`); return i ? i.value.trim() : ''; }, N = k => Math.round(+v(k)||0);
   const np = N('np'), sp = []; for(let i=1;i<=np;i++) sp.push(N('s'+i));
-  const l = { fw:N('fw'), fh:N('fh'), w:N('w'), h:N('h'), d:N('d'), sp, split:np>0, rj:v('rj')==='1', t:(+v('t')||2) };
+  const cs = v('cul') || 'Negru', ral = v('ral');
+  const l = { fw:N('fw'), fh:N('fh'), w:N('w'), h:N('h'), d:N('d'), sp, split:np>0, rj:v('rj')==='1', t:(+v('t')||2), cul: cs==='RAL' ? (ral || '') : cs };
+  if(cs==='RAL' && !ral) return { l, err:'Scrie codul RAL al nuanței (ex. RAL 7016).' };
   if(!(l.t>=1 && l.t<=6)) return { l, err:'Grosimea tablei trebuie să fie între 1 și 6 mm.' };
   if(!l.w || !l.h || !l.d) return { l, err:'Completează lățimea, înălțimea și adâncimea corpului.' };
   if(!l.fw) l.fw = l.w; if(!l.fh) l.fh = l.h;
@@ -5726,6 +5731,7 @@ function poNvPreview(){
   const n = poNvRead(row); box.innerHTML = n.err ? `<div style="font-size:11.5px;color:var(--stone);padding:8px">${cuEsc(n.err)}</div>` : poNicheSvg(n.l, 'ro', 260);
   const np = +((row.querySelector('[data-k="np"]')||{}).value||0);
   row.querySelectorAll('[data-shf]').forEach(lb => { lb.hidden = +lb.dataset.shf > np; });
+  const rb = row.querySelector('[data-ralbox]'); if(rb) rb.hidden = (row.querySelector('[data-k="cul"]')||{}).value !== 'RAL';
 }
 function poBuildDoc(c, lang){
   const T = PO_T[lang], F = cuFirm(0), tt = poTotals(c);
