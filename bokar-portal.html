@@ -5298,10 +5298,10 @@ function poDesc(l, lang){
     return { item:`${g.nume} ${l.size}`, spec:sp.join(' · ') };
   }
   if(l.tip==='firida' && l.cod==='CUSTOM'){
-    const tip = l.split ? 'SPLIT' : 'MONO', D = poNicheDims(l), ua = T===PO_T.ua;
-    const sp = ro ? [`Ramă ${D.fw} × ${D.fh}`, `corp ${D.w} × ${D.h}`, `adâncime ${D.d}`, D.rj?'ramă pe 4 laturi':'fără ramă jos (stă pe bază)', l.split?`poliță la ${D.sh} de jos`:'', 'vezi schița']
-      : ua ? [`Рамка ${D.fw} × ${D.fh}`, `корпус ${D.w} × ${D.h}`, `глибина ${D.d}`, D.rj?'рамка з 4 сторін':'без рамки знизу (на основі)', l.split?`полиця на ${D.sh} від низу`:'', 'див. креслення']
-      : [`Frame ${D.fw} × ${D.fh}`, `body ${D.w} × ${D.h}`, `depth ${D.d}`, D.rj?'frame on 4 sides':'no bottom frame (stands on a base)', l.split?`shelf at ${D.sh} from bottom`:'', 'see drawing'];
+    const D = poNicheDims(l), tip = D.split ? 'SPLIT' : 'MONO', ua = T===PO_T.ua, hs = D.sp.join(' / ');
+    const sp = ro ? [`Ramă ${D.fw} × ${D.fh}`, `corp ${D.w} × ${D.h}`, `adâncime ${D.d}`, D.rj?'ramă pe 4 laturi':'fără ramă jos (stă pe bază)', D.split?`${D.sp.length===1?'poliță':D.sp.length+' polițe'} la ${hs} de jos`:'fără poliță', 'vezi schița']
+      : ua ? [`Рамка ${D.fw} × ${D.fh}`, `корпус ${D.w} × ${D.h}`, `глибина ${D.d}`, D.rj?'рамка з 4 сторін':'без рамки знизу (на основі)', D.split?`${D.sp.length===1?'полиця':D.sp.length+' полиці'} на ${hs} від низу`:'без полиці', 'див. креслення']
+      : [`Frame ${D.fw} × ${D.fh}`, `body ${D.w} × ${D.h}`, `depth ${D.d}`, D.rj?'frame on 4 sides':'no bottom frame (stands on a base)', D.split?`${D.sp.length===1?'shelf':D.sp.length+' shelves'} at ${hs} from bottom`:'no shelf', 'see drawing'];
     return { item:`BOKAR ${tip} — ${ro?'dimensiuni personalizate':ua?'індивідуальний розмір':'custom size'}`, spec:`${ro?'mm':ua?'мм':'mm'}: ` + sp.filter(Boolean).join(' · ') };
   }
   if(l.tip==='firida'){
@@ -5386,8 +5386,8 @@ function poRenderForm(el){
               <label class="po-nf">Corp – înălțime<input class="po-in" data-k="h" type="number" min="100" step="1" value="1540"></label>
               <label class="po-nf">Adâncime totală<input class="po-in" data-k="d" type="number" min="100" step="1" value="298"></label>
               <label class="po-nf">Ramă jos<select class="po-in" data-k="rj"><option value="">Nu, stă pe bază (doar laterale + sus)</option><option value="1">Da, ramă pe toate 4 laturile</option></select></label>
-              <label class="po-nf">Tip<select class="po-in" data-k="split"><option value="">MONO (fără poliță)</option><option value="1" selected>SPLIT (cu poliță)</option></select></label>
-              <label class="po-nf">Poliță – de jos<input class="po-in" data-k="sh" type="number" min="50" step="1" value="580" title="Înălțimea poliței, măsurată de la baza corpului"></label>
+              <label class="po-nf">Număr polițe<select class="po-in" data-k="np">${[0,1,2,3,4,5].map(n => `<option value="${n}"${n===1?' selected':''}>${n===0?'0 (MONO)':n}</option>`).join('')}</select></label>
+              ${[1,2,3,4,5].map(i => `<label class="po-nf" data-shf="${i}"${i>1?' hidden':''}>Polița ${i} – de jos<input class="po-in" data-k="s${i}" type="number" min="20" step="1" value="${i===1?580:''}" title="Înălțimea poliței ${i}, măsurată de la baza corpului"></label>`).join('')}
               <label class="po-nf">Bucăți<input class="po-in po-q" data-k="q" type="number" min="1" value="1"></label>
               <button class="btn btn-primary cu-sm" type="button" data-add="firida" style="align-self:end">Adaugă cu schiță</button>
             </div>
@@ -5438,7 +5438,12 @@ function poRenderForm(el){
   el.querySelectorAll('[data-pf]').forEach(x => { x.value = c[x.dataset.pf] ?? ''; x.oninput = () => { c[x.dataset.pf] = x.value; touch(); }; });
   const st = document.getElementById('poSt'); if(st){ st.value = c.status||'ciorna'; st.onchange = () => { c.status = st.value; }; }
   el.querySelectorAll('#poLang [data-lang]').forEach(b => b.onclick = () => { PO.lang = c.lang = b.dataset.lang; el.querySelectorAll('#poLang [data-lang]').forEach(x => x.setAttribute('aria-pressed', x===b)); touch(); });
-  el.querySelectorAll('.po-prod[data-cod="CUSTOM"] .po-in').forEach(i => i.oninput = poNvPreview); poNvPreview();
+  el.querySelectorAll('.po-prod[data-cod="CUSTOM"] .po-in').forEach(i => i.oninput = poNvPreview);
+  const npSel = el.querySelector('.po-prod[data-cod="CUSTOM"] [data-k="np"]');
+  if(npSel) npSel.onchange = () => { const row = npSel.closest('.po-prod'), n = +npSel.value, h = +(row.querySelector('[data-k="h"]').value||0);
+    for(let i=1;i<=n;i++){ const f = row.querySelector(`[data-k="s${i}"]`); if(f && h) f.value = Math.round(h*i/(n+1)); }
+    poNvPreview(); };
+  poNvPreview();
   el.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
     const row = b.closest('.po-prod'), v = k => { const i = row.querySelector(`[data-k="${k}"]`); return i ? i.value.trim() : ''; };
     const q = Math.max(1, +v('q')||1), t = b.dataset.add; let l;
@@ -5654,14 +5659,16 @@ const PO_NV = {
 function poNicheDims(l){
   const w = +l.w||0, h = +l.h||0, d = +l.d||0;
   const fw = +l.fw || w, fh = +l.fh || h;
-  const sh = l.split ? (+l.sh || Math.round(h/2)) : 0;
+  let sp = Array.isArray(l.sp) ? l.sp.map(Number).filter(x => x>0 && x<h) : (l.split ? [+l.sh || Math.round(h/2)] : []);
+  sp = [...new Set(sp)].sort((a,b) => a-b);
+  const sh = sp[0] || 0;
   const rj = l.rj !== false;                          // ramă și jos (implicit da pentru liniile vechi)
   const rs = (fw - w)/2, rt = rj ? (fh - h)/2 : fh - h, rb = rj ? (fh - h)/2 : 0;
-  return { fw, fh, w, h, d, split:!!l.split, sh, rj, rs, rt, rb };
+  return { fw, fh, w, h, d, split:sp.length>0, sh, sp, rj, rs, rt, rb };
 }
 function poNicheSvg(l, lang, px){
   const L = PO_NV[lang] || PO_NV.ro, D = poNicheDims(l);
-  const { fw, fh, w, h, d, split, sh, rj } = D;
+  const { fw, fh, w, h, d, split, sp, rj } = D;
   const S = Math.max(fh + d, fw + d, 600), u = S/100, tx = 2.4*u, off = 7*u, gap = 22*u, t = Math.max(2, 0.7*u);
   const ox = (fw-w)/2, oy = rj ? (fh-h)/2 : fh-h;   // corpul: centrat sau așezat jos (fără ramă jos)
   const x0 = fw + gap + 2*off;                 // vederea laterală
@@ -5674,19 +5681,21 @@ function poNicheSvg(l, lang, px){
   const dimH = (xa, xb, yRef, y, label) => `<g stroke="${dim}" stroke-width="${thin}"><line x1="${xa}" y1="${yRef}" x2="${xa}" y2="${y + (y<yRef?-1:1)*u}"/><line x1="${xb}" y1="${yRef}" x2="${xb}" y2="${y + (y<yRef?-1:1)*u}"/><line x1="${xa}" y1="${y}" x2="${xb}" y2="${y}"/></g>${arrow(xa,y,Math.PI)}${arrow(xb,y,0)}${txt((xa+xb)/2, y - 0.9*u, label)}`;
   const dimV = (ya, yb, xRef, x, label) => `<g stroke="${dim}" stroke-width="${thin}"><line x1="${xRef}" y1="${ya}" x2="${x + (x<xRef?-1:1)*u}" y2="${ya}"/><line x1="${xRef}" y1="${yb}" x2="${x + (x<xRef?-1:1)*u}" y2="${yb}"/><line x1="${x}" y1="${ya}" x2="${x}" y2="${yb}"/></g>${arrow(x,ya,-Math.PI/2)}${arrow(x,yb,Math.PI/2)}${txt(x - 0.9*u, (ya+yb)/2, label, { rot:true })}`;
   const rect = (x, y, rw, rh, o) => `<rect x="${x}" y="${y}" width="${rw}" height="${rh}" fill="${(o&&o.fill)||'none'}" stroke="${ink}" stroke-width="${(o&&o.sw)||med}"${o&&o.dash?` stroke-dasharray="${2*u} ${1.2*u}"`:''}/>`;
-  const shelfY = oy + h - sh;
+  const sy = v => oy + h - v;
   let g = '';
   // vedere din față
   g += rect(0, 0, fw, fh, { fill:'#f4f4f4' }) + rect(ox, oy, w, h, { fill:'#fff' });
-  if(split) g += `<line x1="${ox}" y1="${shelfY}" x2="${ox+w}" y2="${shelfY}" stroke="${ink}" stroke-width="${1.2*u}"/>`;
+  sp.forEach(v => { g += `<line x1="${ox}" y1="${sy(v)}" x2="${ox+w}" y2="${sy(v)}" stroke="${ink}" stroke-width="${1.2*u}"/>`; });
   if(!rj) g += `<line x1="${-2*u}" y1="${fh+0.6*u}" x2="${fw+2*u}" y2="${fh+0.6*u}" stroke="${ink}" stroke-width="${thin}" stroke-dasharray="${0.8*u} ${0.8*u}"/>`;
   g += dimH(ox, ox+w, oy, -off, w) + dimH(0, fw, 0, -2*off - tx, fw);
   g += dimV(oy, oy+h, ox, -off, h) + dimV(0, fh, 0, -2*off - tx, fh);
-  if(split) g += dimV(shelfY, oy+h, ox+w, ox+w - 3*u > ox + w/2 ? ox + w - 3*u : ox + w/2, sh);
+  // cote în lanț pentru polițe: de jos până la prima, între polițe (în interiorul golului)
+  if(split){ const xs = ox + w - 3*u > ox + w/2 ? ox + w - 3*u : ox + w/2, pts = [0, ...sp];
+    for(let i=1;i<pts.length;i++) g += dimV(sy(pts[i]), sy(pts[i-1]), ox+w, xs, pts[i]-pts[i-1]); }
   g += txt(fw/2, fh + off + 1.2*u, L.front, { c:ink, fs:2.2*u, fw:800 });
   // vedere laterală (fața în stânga)
   g += rect(x0, 0, t, fh, { fill:ink, sw:thin }) + rect(x0 + t, oy, d - t, h, { fill:'#fafafa' });
-  if(split) g += `<line x1="${x0+t}" y1="${shelfY}" x2="${x0+d}" y2="${shelfY}" stroke="${ink}" stroke-width="${med}" stroke-dasharray="${2*u} ${1.2*u}"/>`;
+  sp.forEach(v => { g += `<line x1="${x0+t}" y1="${sy(v)}" x2="${x0+d}" y2="${sy(v)}" stroke="${ink}" stroke-width="${med}" stroke-dasharray="${2*u} ${1.2*u}"/>`; });
   g += dimH(x0, x0 + d, oy + h, fh + off, d) + dimV(oy, oy + h, x0 + d, x0 + d + off, h);
   g += txt(x0 + d/2, -off, L.side, { c:ink, fs:2.2*u, fw:800 });
   // vedere de sus (fața jos)
@@ -5698,19 +5707,22 @@ function poNicheSvg(l, lang, px){
 }
 function poNvRead(row){
   const v = k => { const i = row.querySelector(`[data-k="${k}"]`); return i ? i.value.trim() : ''; }, N = k => Math.round(+v(k)||0);
-  const l = { fw:N('fw'), fh:N('fh'), w:N('w'), h:N('h'), d:N('d'), split:v('split')==='1', sh:N('sh'), rj:v('rj')==='1' };
+  const np = N('np'), sp = []; for(let i=1;i<=np;i++) sp.push(N('s'+i));
+  const l = { fw:N('fw'), fh:N('fh'), w:N('w'), h:N('h'), d:N('d'), sp, split:np>0, rj:v('rj')==='1' };
   if(!l.w || !l.h || !l.d) return { l, err:'Completează lățimea, înălțimea și adâncimea corpului.' };
   if(!l.fw) l.fw = l.w; if(!l.fh) l.fh = l.h;
   if(l.w<100 || l.h<100 || l.d<100 || l.fw>3000 || l.fh>3000 || l.d>1000) return { l, err:'Verifică dimensiunile: între 100 mm și 3 m (adâncimea maxim 1 m).' };
   if(l.fw < l.w || l.fh < l.h) return { l, err:'Rama trebuie să fie cel puțin cât corpul (lățime și înălțime).' };
-  if(l.split && !(l.sh>0 && l.sh<l.h)) return { l, err:'Înălțimea poliței trebuie să fie între 0 și înălțimea corpului.' };
-  if(!l.split) delete l.sh;
+  if(l.sp.some(x => !(x>0 && x<l.h))) return { l, err:'Completează înălțimea fiecărei polițe, între 0 și înălțimea corpului.' };
+  if(new Set(l.sp).size !== l.sp.length) return { l, err:'Două polițe au aceeași înălțime.' };
+  l.sp.sort((a,b) => a-b);
   return { l };
 }
 function poNvPreview(){
   const row = document.querySelector('.po-prod[data-cod="CUSTOM"]'), box = document.getElementById('poNvPrev'); if(!row || !box) return;
   const n = poNvRead(row); box.innerHTML = n.err ? `<div style="font-size:11.5px;color:var(--stone);padding:8px">${cuEsc(n.err)}</div>` : poNicheSvg(n.l, 'ro', 260);
-  const shf = row.querySelector('[data-k="sh"]'); if(shf) shf.disabled = !n.l.split;
+  const np = +((row.querySelector('[data-k="np"]')||{}).value||0);
+  row.querySelectorAll('[data-shf]').forEach(lb => { lb.hidden = +lb.dataset.shf > np; });
 }
 function poBuildDoc(c, lang){
   const T = PO_T[lang], F = cuFirm(0), tt = poTotals(c);
