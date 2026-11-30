@@ -32,6 +32,11 @@
 .fz-sw label{flex-direction:row!important;align-items:center;gap:8px!important;border:1px solid var(--line);border-radius:999px;padding:8px 12px;cursor:pointer;font-weight:600!important}
 .fz-sw input[type=radio]{accent-color:var(--red);width:18px;height:18px;min-height:0;padding:0;margin:0;border:0;flex:0 0 auto;box-shadow:none}
 .fz-sw i{width:16px;height:16px;border-radius:50%;border:1px solid rgba(0,0,0,.2);display:inline-block}
+.fz-sw label{transition:border-color .15s,box-shadow .15s,background .15s}
+.fz-sw label:hover{border-color:#c9a6ad}
+.fz-sw label.on{border-color:var(--red);box-shadow:inset 0 0 0 1.5px var(--red);background:#fbf3f4;color:var(--red-deep,#86283a)}
+.fz-sw label.on i{box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--red)}
+.fz-sw input[type=radio]:focus-visible{outline:2px solid var(--red);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -167,7 +172,7 @@
   $i('fz_fh').addEventListener('input', syncRet);
   $i('fz_rj').addEventListener('input', setFh);
   document.querySelectorAll('#fz input, #fz select').forEach(x => x.addEventListener('input', () => {
-    if(x.name==='fz_c') $i('fz_ralBox').hidden = x.value!=='RAL';
+    if(x.name==='fz_c'){ $i('fz_ralBox').hidden = x.value!=='RAL'; markColor(); }
     draw(); }));
   $i('fz_np').addEventListener('change', () => { shelfVals = []; shelvesUi(); draw(); });
   $i('fz_go').onclick = () => {
@@ -176,7 +181,8 @@
     const v = document.getElementById('lmVar'); if(v) v.value = '';
     if(typeof track==='function') track('configurator_firida', { value:l.q });
   };
-  shelvesUi(); draw();
+  function markColor(){ document.querySelectorAll('.fz-sw label').forEach(lb => lb.classList.toggle('on', lb.querySelector('input').checked)); }
+  shelvesUi(); markColor(); draw();
 })();
 </script>
 </body>
