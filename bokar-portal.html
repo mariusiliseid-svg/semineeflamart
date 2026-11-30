@@ -5247,14 +5247,14 @@ const PO_T = {
     req:'Requested shipment', contact:'Contact', vat:'VAT no.', reg:'Reg. no.', item:'Item', spec:'Specification', qty:'Qty', pcs:'pcs', notes:'Notes',
     sec:{ focar:'Fireplaces', soba:'Stoves', rama:'Frames', podium:'Display stands', grila:'Ventilation grilles', firida:'Firewood niches', special:'Custom items' },
     version:'Ceramatex', side:'Side', L:'left', R:'right', fireplace:'Fireplace', stove:'Stove', frame:'Frame', forModel:'for model', kw:'kW', contract:'Contract', terms:'Terms of delivery', colour:'Colour', shade:'Body colour', size:'Size', dims:'Dimensions (mm)', divider:'with middle divider',
-    col:{ Alb:'White', Negru:'Black', Cream:'Cream' }, ver:{ White:'white', Black:'black' },
+    col:{ Alb:'White', Negru:'Black', Cream:'Cream', 'Roșu':'Red' }, ver:{ White:'white', Black:'black' },
     total:'Total items', weight:'Estimated firebox/stove weight', confirm:'Please confirm this order with a proforma invoice and the expected shipment date.',
     sign:'Signature and stamp', prepared:'Prepared by', page:'page', of:'of', asap:'as soon as possible', kg:'kg', custom:'Custom', na:'—' },
   ua:{ title:'ЗАМОВЛЕННЯ НА ПОСТАВКУ', sub:'Топки BOKAR та комплектуючі', no:'№ замовлення', date:'Дата', buyer:'Покупець', supplier:'Постачальник', delivery:'Адреса доставки',
     req:'Бажана дата відвантаження', contact:'Контакт', vat:'ПДВ №', reg:'Реєстр. №', item:'Найменування', spec:'Характеристики', qty:'К-сть', pcs:'шт.', notes:'Примітки',
     sec:{ focar:'Топки', soba:'Печі', rama:'Рамки', podium:'Подіуми для експозиції', grila:'Вентиляційні решітки', firida:'Ніші для дров', special:'Індивідуальні вироби' },
     version:'Кераматекс', side:'Сторона', L:'ліва', R:'права', fireplace:'Топка', stove:'Піч', frame:'Рамка', forModel:'для моделі', kw:'кВт', contract:'Контракт', terms:'Умови поставки', colour:'Колір', shade:'Колір корпусу', size:'Розмір', dims:'Розміри (мм)', divider:'з перегородкою посередині',
-    col:{ Alb:'Білий', Negru:'Чорний', Cream:'Кремовий' }, ver:{ White:'білий', Black:'чорний' },
+    col:{ Alb:'Білий', Negru:'Чорний', Cream:'Кремовий', 'Roșu':'Червоний' }, ver:{ White:'білий', Black:'чорний' },
     total:'Всього одиниць', weight:'Орієнтовна вага топок / печей', confirm:'Просимо підтвердити замовлення рахунком-проформою та очікуваною датою відвантаження.',
     sign:'Підпис і печатка', prepared:'Склав', page:'сторінка', of:'з', asap:'якнайшвидше', kg:'кг', custom:'Індивідуально', na:'—' }
 };
@@ -5412,7 +5412,7 @@ function poRenderForm(el){
         <div class="card"><h2>Podiumuri de expoziție</h2>
           <div class="po-prod" data-podium="1"><div class="po-pn"><b>Podium pentru focar</b><small>suportul pe care stă focarul în showroom</small></div>
             <div class="po-opts"><select class="po-in" data-k="slug"><option value="">Universal</option>${PO_MODELE.map(m => `<option value="${m.slug}">${cuEsc(m.nume.replace('BOKAR ',''))}</option>`).join('')}</select>
-              <select class="po-in" data-k="cul">${opt(PO_CUL)}</select>
+              <select class="po-in" data-k="cul">${opt([...PO_CUL,'Roșu'])}</select>
               <input class="po-in po-q" data-k="q" type="number" min="1" value="1">
               <button class="btn btn-primary cu-sm" type="button" data-add="podium">Adaugă</button></div></div>
         </div>
