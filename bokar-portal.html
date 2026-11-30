@@ -2919,7 +2919,9 @@ function renderOverview(){
   const { oferte, dealeriComenzi, vanzariDirecte, garantii, importuri } = CACHE;
   const vCust = CACHE.vanzariCustodie || [];
   const el = document.getElementById('overviewContent');
-  setTimeout(() => { const old = document.getElementById('srCard'); if(old) old.remove(); el.insertAdjacentHTML('afterbegin', srCardHtml()); srBindCard(); }, 0);
+  setTimeout(async () => { const old = document.getElementById('srCard'); if(old) old.remove(); el.insertAdjacentHTML('afterbegin', srCardHtml()); srBindCard();
+    try{ if(!RP.recl) RP.recl = await safeGetAll('reclamatii'); }catch(e){}
+    const oa = document.getElementById('asCard'); if(oa) oa.remove(); el.insertAdjacentHTML('afterbegin', asCardHtml()); asBindCard(); }, 0);
   const ofertateCastigate = oferte.filter(o => o.status === 'castigat');
 
   const unitatiDealer = dealeriComenzi.reduce((s,o)=>s+(Number(o.cantitate)||0),0);
@@ -4790,6 +4792,109 @@ async function cuDelete(c){
     CU.view = 'list'; await loadAll();
   }catch(e){ console.error(e); alert('Nu am putut șterge. Verifică conexiunea.'); }
 }
+/* ================= ASISTENT: urmărește datele portalului și propune ce e de făcut =================
+   Reguli simple peste CACHE (fără servicii externe). Fiecare sugestie are prioritate, explicație și un buton care duce acolo.
+   „Amână 7 zile” / „Am rezolvat” se țin în browser (bokarAsHide). */
+const AS = { all:false };
+function asHidden(){ try{ return JSON.parse(localStorage.getItem('bokarAsHide')||'{}'); }catch(e){ return {}; } }
+function asHide(key, zile){ const h = asHidden(); h[key] = new Date(Date.now() + zile*864e5).toISOString().slice(0,10);
+  Object.keys(h).forEach(k => { if(h[k] < cuToday()) delete h[k]; }); try{ localStorage.setItem('bokarAsHide', JSON.stringify(h)); }catch(e){} }
+function asBuild(){
+  const out = [], T = cuToday(), add = (key, prio, title, text, go) => out.push({ key, prio, title, text, go });
+  const zile = d => d ? cuDays(String(d).slice(0,10)) : 9999, contOf = n => (CACHE.parteneriConturi||[]).find(c => c.nume===n);
+  const m = +T.slice(5,7), z = +T.slice(8,10), anul = +T.slice(0,4);
+  // ---------- urgente ----------
+  const leadNoi = (CACHE.leaduri||[]).filter(l => (l.status||'nou')==='nou' && zile(l.data) >= 1);
+  if(leadNoi.length) add('lead-noi-'+leadNoi.length, 'urgent', `${leadNoi.length} ${leadNoi.length===1?'lead neatribuit':'lead-uri neatribuite'} de peste o zi`,
+    `Cel mai vechi e din ${cuDRo(leadNoi.map(l => l.data).sort()[0])}${leadNoi[0].judet?`, ${cuEsc(leadNoi[0].judet)}`:''}. Un client sunat în prima zi cumpără mult mai des. Dă-l unui partener din zonă sau sună-l tu.`, { tab:'leaduri', label:'Vezi lead-urile' });
+  const cereri = (CACHE.dealeriComenziToate||[]).filter(c => c.status==='in_asteptare');
+  if(cereri.length) add('cereri-'+cereri.map(c => c.id).join(''), 'urgent', `${cereri.length} ${cereri.length===1?'cerere de comandă așteaptă':'cereri de comandă așteaptă'} aprobarea ta`,
+    cereri.slice(0,3).map(c => `${cuEsc(c.dealer)}: ${cuEsc(c.cantitate||1)} × ${cuEsc(c.model||'')}`).join(' · '), { tab:'dealeri', label:'Aprobă' });
+  const cp = (CACHE.cereriParteneriat||[]).filter(c => c.status!=='rezolvat');
+  if(cp.length) add('cp-'+cp.length, 'urgent', `${cp.length} ${cp.length===1?'cerere de parteneriat nerezolvată':'cereri de parteneriat nerezolvate'}`,
+    `${cp.slice(0,3).map(c => cuEsc(c.firma||c.nume||'')).join(', ')}. Un revânzător nou răspunde cel mai bine dacă îl suni în 48 de ore.`, { tab:'actiuni', label:'Vezi cererile' });
+  (RP.recl||[]).filter(r => r.status!=='rezolvat' && zile(r.data||r.created) >= 5).forEach(r =>
+    add('recl-'+r.id, 'urgent', `Reclamație deschisă de ${zile(r.data||r.created)} zile`, `${cuEsc(r.partener||'')} · ${cuEsc(r.model||'')} ${cuEsc(r.serie||'')}. Un răspuns rapid ține partenerul aproape.`, { tab:'reclamatii', label:'Răspunde' }));
+  (CACHE.custodii||[]).forEach(c => {
+    const nm = (c.dz&&c.dz.firma) || c.dealerName || '';
+    if(c.status==='trimis' && zile(c.sentAt||c.data) >= 3) add('sem-'+c.id, 'urgent', `${c.tip==='comision'?'Contractul de comision':'Contractul de custodie'} ${cuEsc(c.nr||'')} nesemnat de ${zile(c.sentAt||c.data)} zile`,
+      `${cuEsc(nm)} nu l-a semnat încă. Trimite-i un mesaj că îl găsește în portal, la Notificări.`, { fp:(contOf(c.dealerName)||{}).id, label:'Fișa partenerului' });
+    (c.acte||[]).filter(a => a.status!=='semnat' && zile(a.data) >= 3).forEach(a => add('aa-'+c.id+a.id, 'urgent', `Actul adițional ${cuEsc(a.nr)} nesemnat de ${zile(a.data)} zile`,
+      `${cuEsc(nm)} · ${a.tip==='vanzare'?'vânzare':'retragere'} din custodie. Fără act semnat, produsul nu e închis contabil.`, { fp:(contOf(c.dealerName)||{}).id, label:'Fișa partenerului' }));
+  });
+  const si = typeof srIssues==='function' ? srIssues() : [];
+  if(si.length) add('sr-'+si.length, 'urgent', `${si.length} ${si.length===1?'nepotrivire':'nepotriviri'} între stoc, custodii și vânzări`, 'Le găsești în cardul Urmărire serii, fiecare cu buton de rezolvare.', { scroll:'srCard', label:'Rezolvă' });
+  // ---------- sfaturi ----------
+  let D = null; try{ D = rpData({ from:'2000-01-01', to:'2999-12-31', label:'' }); }catch(e){}
+  (D ? D.partners : []).filter(p => p.activ).forEach(p => {
+    const lipsa = p.prag ? p.prag - p.bucTot : 0, urm = p.nivel==='START'?'PARTNER':p.nivel==='PARTNER'?'PRO':p.nivel==='PRO'?'STUDIO':'';
+    if(p.prag && lipsa>0 && lipsa<=2) add(`niv-${p.nume}-${p.bucTot}`, 'sfat', `${cuEsc(p.firma)} mai are ${lipsa} ${lipsa===1?'focar':'focare'} până la ${urm}`,
+      `Are ${p.bucTot} vândute. Spune-i ce câștigă la nivelul următor: e cel mai bun moment pentru o ofertă sau un focar în custodie.`, { fp:(contOf(p.nume)||{}).id, label:'Fișa partenerului' });
+    if(p.zileInactiv!=null && p.zileInactiv >= 60 && p.bucTot>0) add(`inact-${p.nume}-${p.lastSale}`, 'sfat', `${cuEsc(p.firma)} n-a mai vândut de ${p.zileInactiv} zile`,
+      `Ultima vânzare: ${cuDRo(p.lastSale)}. Un telefon scurt: ce lucrări are, dacă are nevoie de prețuri noi sau de un focar de expus.`, { fp:(contOf(p.nume)||{}).id, label:'Fișa partenerului' });
+    (p.custFaraVanz||[]).filter(x => x.zile >= 120).forEach(x => add(`custv-${x.nr}`, 'sfat', `Custodia ${cuEsc(x.nr)} la ${cuEsc(p.firma)}: nicio vânzare de ${x.zile} zile`,
+      'Poate modelul expus nu se potrivește clienților lui. Propune-i schimbarea cu un model care se vinde mai bine în zonă.', { fp:(contOf(p.nume)||{}).id, label:'Fișa partenerului' }));
+  });
+  (CACHE.leaduri||[]).filter(l => l.status==='preluat' && zile(l.dataPreluare) >= 21).forEach(l => add('leadv-'+l.id, 'sfat',
+    `Lead preluat de ${cuEsc(l.preluatDe||'')} acum ${zile(l.dataPreluare)} zile, fără rezultat`, `${cuEsc(l.nume||'')} · ${cuEsc(l.judet||'')} · ${cuEsc(l.model||'')}. Întreabă dacă s-a câștigat sau pierdut, ca statisticile să fie corecte.`, { tab:'leaduri', label:'Vezi lead-ul' }));
+  // stoc: modele care se vând, dar nu mai sunt pe stoc; unități vechi pe stoc
+  const vand = {}, lim90 = new Date(Date.now()-90*864e5).toISOString().slice(0,10);
+  [...(CACHE.dealeriComenzi||[]), ...(CACHE.vanzariCustodie||[]), ...(CACHE.vanzariDirecte||[])].filter(o => String(o.data||'') >= lim90)
+    .forEach(o => { const k = String(o.model||'').trim(); if(k) vand[k] = (vand[k]||0) + (+o.cantitate||1); });
+  const pe = {}; (CACHE.unitati||[]).filter(u => u.status==='custodie' && !u.showroom).forEach(u => { const k = String(u.model||'').trim(); pe[k] = (pe[k]||0)+1; });
+  Object.entries(vand).filter(([k,n]) => n>=2 && !(pe[k]>0)).sort((a,b) => b[1]-a[1]).slice(0,4).forEach(([k,n]) => add(`stoc0-${k}-${n}`, 'sfat',
+    `${cuEsc(k)}: ${n} vândute în ultimele 90 de zile, 0 pe stoc`, 'Pune-l în următoarea comandă către BOKAR, ca să nu pierzi vânzări din lipsă de stoc.', { tab:'stoc', label:'Comandă BOKAR' }));
+  const vechi = (CACHE.unitati||[]).filter(u => u.status==='custodie' && !u.showroom && zile(u.dataImport) >= 180);
+  if(vechi.length) add('vechi-'+vechi.length, 'sfat', `${vechi.length} ${vechi.length===1?'focar stă':'focare stau'} pe stoc de peste 6 luni`,
+    [...new Set(vechi.map(u => u.model))].slice(0,4).map(cuEsc).join(', ') + '. Dă-le în custodie unui partener activ sau fă o ofertă de lichidare.', { tab:'stoc', label:'Vezi stocul' });
+  // ---------- informații ----------
+  if(D){
+    const lunaA = T.slice(0,7), dPrev = new Date(T+'T12:00:00'); dPrev.setMonth(dPrev.getMonth()-1);
+    const lunaP = dPrev.toISOString().slice(0,7), pana = T.slice(8,10);
+    const toate = [...(CACHE.dealeriComenzi||[]), ...(CACHE.vanzariCustodie||[])];
+    const cnt = (pref, maxZi) => toate.filter(o => String(o.data||'').startsWith(pref) && (!maxZi || String(o.data).slice(8,10) <= maxZi)).reduce((a,o) => a+(+o.cantitate||0), 0);
+    const a = cnt(lunaA), b = cnt(lunaP, pana);
+    if(a || b) add(`trend-${lunaA}-${a}`, 'info', `Luna aceasta: ${a} ${a===1?'focar vândut':'focare vândute'} prin parteneri`,
+      b ? `În aceeași perioadă luna trecută: ${b}. ${a>b?'Merge mai bine, păstrează ritmul.':a<b?'E sub luna trecută: verifică lead-urile deschise și partenerii inactivi.':'Același ritm ca luna trecută.'}` : 'Luna trecută, până la aceeași dată, nu aveai vânzări.', { tab:'dealeri', label:'Raport' });
+    const top = Object.entries(vand).sort((x,y) => y[1]-x[1])[0];
+    if(top) add(`top-${top[0]}-${top[1]}`, 'info', `Cel mai vândut în ultimele 90 de zile: ${cuEsc(top[0])} (${top[1]})`, 'Merită să-l ai mereu pe stoc și expus la partenerii cei mai activi.', null);
+  }
+  // ---------- mementouri de calendar ----------
+  if(m===12 && z>=8 && z<=20) add(`scr-${anul}`, 'memento', 'Scrisorile de sărbători pentru parteneri', 'Generează-le din Dealeri → Scrisori de sărbători, tipărește-le și pune-le în pachete înainte de Crăciun.', { tab:'dealeri', label:'Deschide' });
+  if(m===1 && z<=20) add(`anual-${anul}`, 'memento', `Raportul pe ${anul-1} pentru fiecare partener`, 'Din Dealeri → Raport de performanță, pe anul trecut. Bun pentru discuțiile de început de an despre obiective.', { tab:'dealeri', label:'Raport' });
+  const ultima = new Date(anul, m, 0).getDate();
+  if(z >= ultima-3) add(`luna-${T.slice(0,7)}`, 'memento', 'Închiderea lunii', 'Verifică: proformele și facturile urcate în conturile partenerilor, actele adiționale de custodie semnate și comisioanele de plătit.', null);
+  if((m===9 || m===10) && z<=15) add(`sezon-${anul}`, 'memento', 'Începe sezonul de vârf', 'Septembrie–decembrie se vând cele mai multe focare. Verifică stocul pe modelele de top și comandă din timp de la BOKAR.', { tab:'stoc', label:'Stoc' });
+  const h = asHidden();
+  const ord = { urgent:0, sfat:1, memento:2, info:3 };
+  return out.filter(x => !(h[x.key] && h[x.key] >= T)).sort((a,b) => ord[a.prio]-ord[b.prio]);
+}
+function asCardHtml(){
+  const it = asBuild(), urg = it.filter(x => x.prio==='urgent').length;
+  const lbl = { urgent:['De făcut acum','#aa394b'], sfat:['Sfat','#b26a00'], memento:['Memento','#2f6f8f'], info:['Informație','#5a5a60'] };
+  const show = AS.all ? it : it.slice(0,6);
+  return `<div class="card" id="asCard"><div class="cu-top"><div><h2 style="margin:0">Asistent</h2>
+      <div style="font-size:12.5px;color:var(--stone);margin-top:3px">${it.length ? `${it.length} ${it.length===1?'sugestie':'sugestii'}${urg?` · ${urg} de făcut acum`:''} · se actualizează la fiecare încărcare` : 'Totul e în ordine azi.'}</div></div></div>
+    ${it.length ? `<div style="display:flex;flex-direction:column;gap:10px;margin-top:12px">${show.map(x => `<div style="display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line,#e8e8e8);border-left:4px solid ${lbl[x.prio][1]};border-radius:10px;background:var(--surface,#fff)">
+        <div style="flex:1;min-width:0"><div style="font-size:11.5px;font-weight:700;color:${lbl[x.prio][1]}">${lbl[x.prio][0]}</div>
+          <div style="font-weight:700;margin:2px 0 3px">${x.title}</div><div style="font-size:13px;color:var(--stone);line-height:1.45">${x.text}</div></div>
+        <div style="display:flex;flex-direction:column;gap:6px;flex:0 0 auto;align-items:flex-end">
+          ${x.go ? `<button class="btn btn-primary cu-sm" type="button" data-asgo="${cuEsc(x.key)}">${cuEsc(x.go.label||'Deschide')}</button>` : ''}
+          <button class="btn btn-secondary cu-sm" type="button" data-ashide="${cuEsc(x.key)}" title="Ascunde 7 zile">Amână 7 zile</button></div></div>`).join('')}</div>
+      ${it.length>6 ? `<button class="btn btn-secondary cu-sm" type="button" id="asMore" style="margin-top:10px">${AS.all?'Arată mai puține':`Arată toate (${it.length})`}</button>` : ''}` : ''}
+  </div>`;
+}
+function asBindCard(){
+  const card = document.getElementById('asCard'); if(!card) return;
+  const items = asBuild(), rerender = () => { card.outerHTML = asCardHtml(); asBindCard(); };
+  card.querySelectorAll('[data-ashide]').forEach(b => b.onclick = () => { asHide(b.dataset.ashide, 7); rerender(); });
+  card.querySelectorAll('[data-asgo]').forEach(b => b.onclick = () => { const x = items.find(i => i.key===b.dataset.asgo); if(!x || !x.go) return;
+    if(x.go.fp){ const tb = document.querySelector('#adminNav .tab-btn[data-tab="dealeri"]'); if(tb) tb.click(); setTimeout(() => fpOpen(x.go.fp), 50); return; }
+    if(x.go.scroll){ const el = document.getElementById(x.go.scroll); if(el) el.scrollIntoView({ behavior:'smooth', block:'start' }); return; }
+    if(x.go.tab){ const tb = document.querySelector(`#adminNav .tab-btn[data-tab="${x.go.tab}"]`); if(tb) tb.click(); window.scrollTo({ top:0, behavior:'smooth' }); } });
+  const mo = document.getElementById('asMore'); if(mo) mo.onclick = () => { AS.all = !AS.all; rerender(); };
+}
+
 /* ================= LEGĂTURA ÎNTRE ÎNREGISTRĂRI, PE SERIA DE ȘASIU =================
    O serie poate apărea în: stoc (unitati), custodii (prods), comenzi parteneri (serii), vânzări directe, garanții, reclamații.
    - după orice vânzare pe o serie, dacă seria e încă „în showroom” într-o custodie, propunem s-o marcăm vândută din custodie (cu act adițional);
