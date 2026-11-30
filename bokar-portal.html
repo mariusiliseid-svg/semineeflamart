@@ -5245,14 +5245,14 @@ const PO_CUL = ['Alb','Negru','Cream'];
 const PO_T = {
   en:{ title:'PURCHASE ORDER', sub:'BOKAR fireboxes and accessories', no:'Order no.', date:'Date', buyer:'Buyer', supplier:'Supplier', delivery:'Delivery address',
     req:'Requested shipment', contact:'Contact', vat:'VAT no.', reg:'Reg. no.', item:'Item', spec:'Specification', qty:'Qty', pcs:'pcs', notes:'Notes',
-    sec:{ focar:'Fireplaces', soba:'Stoves', rama:'Frames', grila:'Ventilation grilles', firida:'Firewood niches', special:'Custom items' },
+    sec:{ focar:'Fireplaces', soba:'Stoves', rama:'Frames', podium:'Display stands', grila:'Ventilation grilles', firida:'Firewood niches', special:'Custom items' },
     version:'Ceramatex', side:'Side', L:'left', R:'right', fireplace:'Fireplace', stove:'Stove', frame:'Frame', forModel:'for model', kw:'kW', contract:'Contract', terms:'Terms of delivery', colour:'Colour', shade:'Body colour', size:'Size', dims:'Dimensions (mm)', divider:'with middle divider',
     col:{ Alb:'White', Negru:'Black', Cream:'Cream' }, ver:{ White:'white', Black:'black' },
     total:'Total items', weight:'Estimated firebox/stove weight', confirm:'Please confirm this order with a proforma invoice and the expected shipment date.',
     sign:'Signature and stamp', prepared:'Prepared by', page:'page', of:'of', asap:'as soon as possible', kg:'kg', custom:'Custom', na:'—' },
   ua:{ title:'ЗАМОВЛЕННЯ НА ПОСТАВКУ', sub:'Топки BOKAR та комплектуючі', no:'№ замовлення', date:'Дата', buyer:'Покупець', supplier:'Постачальник', delivery:'Адреса доставки',
     req:'Бажана дата відвантаження', contact:'Контакт', vat:'ПДВ №', reg:'Реєстр. №', item:'Найменування', spec:'Характеристики', qty:'К-сть', pcs:'шт.', notes:'Примітки',
-    sec:{ focar:'Топки', soba:'Печі', rama:'Рамки', grila:'Вентиляційні решітки', firida:'Ніші для дров', special:'Індивідуальні вироби' },
+    sec:{ focar:'Топки', soba:'Печі', rama:'Рамки', podium:'Подіуми для експозиції', grila:'Вентиляційні решітки', firida:'Ніші для дров', special:'Індивідуальні вироби' },
     version:'Кераматекс', side:'Сторона', L:'ліва', R:'права', fireplace:'Топка', stove:'Піч', frame:'Рамка', forModel:'для моделі', kw:'кВт', contract:'Контракт', terms:'Умови поставки', colour:'Колір', shade:'Колір корпусу', size:'Розмір', dims:'Розміри (мм)', divider:'з перегородкою посередині',
     col:{ Alb:'Білий', Negru:'Чорний', Cream:'Кремовий' }, ver:{ White:'білий', Black:'чорний' },
     total:'Всього одиниць', weight:'Орієнтовна вага топок / печей', confirm:'Просимо підтвердити замовлення рахунком-проформою та очікуваною датою відвантаження.',
@@ -5273,6 +5273,12 @@ function poDesc(l, lang){
   const T = PO_T[lang||'ro'] || PO_T.en, ro = !PO_T[lang];
   const sideTxt = s => ro ? (s==='L'?'stânga':'dreapta') : T[s];
   const col = c => ro ? c : (T.col[c]||c);
+  if(l.tip==='podium'){
+    const m = PO_MODELE.find(x => x.slug===l.slug), ua = T===PO_T.ua;
+    const nm = m ? m.nume : (ro ? 'universal' : ua ? 'універсальний' : 'universal');
+    return { item:`${ro?'Podium de expoziție':ua?'Подіум для експозиції':'Showroom display stand'}${m?' '+m.nume.replace('BOKAR ',''):''}`,
+      spec:[m ? `${ro?'pentru modelul':T.forModel} ${nm}` : nm, l.cul ? `${ro?'Culoare':T.colour}: ${col(l.cul)}` : ''].filter(Boolean).join(' · ') };
+  }
   if(l.tip==='rama'){
     const m = PO_MODELE.find(x => x.slug===l.slug) || { nume:l.slug };
     return { item:`${ro?'Ramă':T.frame} ${m.nume.replace('BOKAR ','')}`, spec:`${ro?'pentru modelul':T.forModel} ${m.nume}` };
@@ -5403,6 +5409,13 @@ function poRenderForm(el){
               <input class="po-in po-q" data-k="q" type="number" min="1" value="1">
               <button class="btn btn-primary cu-sm" type="button" data-add="rama">Adaugă</button></div></div>
         </div>
+        <div class="card"><h2>Podiumuri de expoziție</h2>
+          <div class="po-prod" data-podium="1"><div class="po-pn"><b>Podium pentru focar</b><small>suportul pe care stă focarul în showroom</small></div>
+            <div class="po-opts"><select class="po-in" data-k="slug"><option value="">Universal</option>${PO_MODELE.map(m => `<option value="${m.slug}">${cuEsc(m.nume.replace('BOKAR ',''))}</option>`).join('')}</select>
+              <select class="po-in" data-k="cul">${opt(PO_CUL)}</select>
+              <input class="po-in po-q" data-k="q" type="number" min="1" value="1">
+              <button class="btn btn-primary cu-sm" type="button" data-add="podium">Adaugă</button></div></div>
+        </div>
         <div class="card"><h2>Produs special (grilă pe comandă, firidă, altceva)</h2>
           <div class="field"><label>Denumire (scrie direct în engleză, apare așa pe PDF)</label><input id="poSpN" placeholder="ex. Custom ventilation grille / Custom niche"></div>
           <div class="field-row"><div class="field"><label>Dimensiuni (mm)</label><input id="poSpD" placeholder="ex. 90 × 1200"></div>
@@ -5464,6 +5477,7 @@ function poRenderForm(el){
     if(t==='focar'||t==='soba') l = { tip:t, slug:row.dataset.slug, var:v('var'), lr:v('lr'), nuanta:v('nuanta') };
     else if(t==='grila') l = { tip:t, fam:row.dataset.fam, size:v('size'), cul:v('cul'), lr:v('lr') };
     else if(t==='rama') l = { tip:t, slug:v('slug') };
+    else if(t==='podium') l = { tip:t, slug:v('slug'), cul:v('cul') };
     else if(t==='firida' && row.dataset.cod==='CUSTOM'){
       const n = poNvRead(row); if(n.err){ alert(n.err); return; }
       l = Object.assign({ tip:t, cod:'CUSTOM' }, n.l);
@@ -5655,7 +5669,7 @@ function poToImport(c){
   });
   imFromPO = { id:c.id, nr:c.nr, buc:list.reduce((a,g)=>a+g.q,0) };
   const ok = document.getElementById('imSuccess');
-  ok.innerHTML = `Precompletat din comanda <b>${cuEsc(c.nr)}</b>: ${imFromPO.buc} ${imFromPO.buc===1?'unitate':'unități'} în ${list.length} ${list.length===1?'rând':'rânduri'}. Completează factura, costurile și seriile de șasiu de pe factura BOKAR, apoi salvează.${rest?` Grilele, firidele, ramele și produsele speciale (${rest} buc.) nu au serie și nu intră în stoc.`:''}`;
+  ok.innerHTML = `Precompletat din comanda <b>${cuEsc(c.nr)}</b>: ${imFromPO.buc} ${imFromPO.buc===1?'unitate':'unități'} în ${list.length} ${list.length===1?'rând':'rânduri'}. Completează factura, costurile și seriile de șasiu de pe factura BOKAR, apoi salvează.${rest?` Grilele, firidele, ramele, podiumurile și produsele speciale (${rest} buc.) nu au serie și nu intră în stoc.`:''}`;
   ok.classList.add('show');
   form.scrollIntoView({ behavior:'smooth', block:'start' });
 }
@@ -5745,7 +5759,7 @@ function poNvPreview(){
 }
 function poBuildDoc(c, lang){
   const T = PO_T[lang], F = cuFirm(0), tt = poTotals(c);
-  const order = ['focar','soba','rama','grila','firida','special'];
+  const order = ['focar','soba','rama','podium','grila','firida','special'];
   const groups = order.map(k => ({ k, rows:c.lines.filter(l => l.tip===k) })).filter(g => g.rows.length);
   let n = 0;
   return `
@@ -5782,7 +5796,7 @@ ${poSketchPages(c, lang)}`;
 }
 function poSketchPages(c, lang){
   const L = PO_NV[lang] || PO_NV.en; let n = 0, out = '';
-  const order = ['focar','soba','rama','grila','firida','special'];
+  const order = ['focar','soba','rama','podium','grila','firida','special'];
   order.forEach(k => c.lines.filter(l => l.tip===k).forEach(l => { n++;
     if(l.tip!=='firida' || l.cod!=='CUSTOM') return;
     const d = poDesc(l, lang);
