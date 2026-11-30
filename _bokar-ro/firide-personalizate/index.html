@@ -153,6 +153,19 @@
     $i('fz_svg').innerHTML = svg(l);
     const s = specText(l); $i('fz_spec').innerHTML = `<b>${E(s[0])}</b><br>` + s.slice(1).map(E).join('<br>');
   }
+  /* rama și corpul sunt legate prin întoarcerea ramei: schimbi corpul -> se mută rama, schimbi rama -> se schimbă întoarcerea */
+  const ret = { s:22, t:20 };
+  const nv = id => +$i(id).value || 0, rjOn = () => $i('fz_rj').value==='1';
+  const syncRet = () => { const fw = nv('fz_fw'), w = nv('fz_w'), fh = nv('fz_fh'), h = nv('fz_h');
+    if(fw && w) ret.s = Math.max(0, (fw - w)/2); if(fh && h) ret.t = Math.max(0, rjOn() ? (fh - h)/2 : fh - h); };
+  const setFw = () => { const w = nv('fz_w'); if(w) $i('fz_fw').value = Math.round(w + 2*ret.s); };
+  const setFh = () => { const h = nv('fz_h'); if(h) $i('fz_fh').value = Math.round(h + (rjOn() ? 2 : 1)*ret.t); };
+  syncRet();
+  $i('fz_w').addEventListener('input', setFw);
+  $i('fz_h').addEventListener('input', setFh);
+  $i('fz_fw').addEventListener('input', syncRet);
+  $i('fz_fh').addEventListener('input', syncRet);
+  $i('fz_rj').addEventListener('input', setFh);
   document.querySelectorAll('#fz input, #fz select').forEach(x => x.addEventListener('input', () => {
     if(x.name==='fz_c') $i('fz_ralBox').hidden = x.value!=='RAL';
     draw(); }));

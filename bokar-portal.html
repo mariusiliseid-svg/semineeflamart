@@ -5442,7 +5442,17 @@ function poRenderForm(el){
   el.querySelectorAll('[data-pf]').forEach(x => { x.value = c[x.dataset.pf] ?? ''; x.oninput = () => { c[x.dataset.pf] = x.value; touch(); }; });
   const st = document.getElementById('poSt'); if(st){ st.value = c.status||'ciorna'; st.onchange = () => { c.status = st.value; }; }
   el.querySelectorAll('#poLang [data-lang]').forEach(b => b.onclick = () => { PO.lang = c.lang = b.dataset.lang; el.querySelectorAll('#poLang [data-lang]').forEach(x => x.setAttribute('aria-pressed', x===b)); touch(); });
-  el.querySelectorAll('.po-prod[data-cod="CUSTOM"] .po-in').forEach(i => i.oninput = poNvPreview);
+  (() => { const row = el.querySelector('.po-prod[data-cod="CUSTOM"]'); if(!row) return;
+    const f = k => row.querySelector(`[data-k="${k}"]`), nv = k => +(f(k)||{}).value || 0, rjOn = () => (f('rj')||{}).value==='1';
+    const ret = { s:22, t:20 };
+    const sync = () => { if(nv('fw') && nv('w')) ret.s = Math.max(0, (nv('fw')-nv('w'))/2); if(nv('fh') && nv('h')) ret.t = Math.max(0, rjOn() ? (nv('fh')-nv('h'))/2 : nv('fh')-nv('h')); };
+    sync();
+    f('w').addEventListener('input', () => { if(nv('w')) f('fw').value = Math.round(nv('w') + 2*ret.s); });
+    f('h').addEventListener('input', () => { if(nv('h')) f('fh').value = Math.round(nv('h') + (rjOn()?2:1)*ret.t); });
+    f('rj').addEventListener('input', () => { if(nv('h')) f('fh').value = Math.round(nv('h') + (rjOn()?2:1)*ret.t); });
+    f('fw').addEventListener('input', sync); f('fh').addEventListener('input', sync);
+  })();
+  el.querySelectorAll('.po-prod[data-cod="CUSTOM"] .po-in').forEach(i => i.addEventListener('input', poNvPreview));
   const npSel = el.querySelector('.po-prod[data-cod="CUSTOM"] [data-k="np"]');
   if(npSel) npSel.onchange = () => { const row = npSel.closest('.po-prod'), n = +npSel.value, h = +(row.querySelector('[data-k="h"]').value||0);
     for(let i=1;i<=n;i++){ const f = row.querySelector(`[data-k="s${i}"]`); if(f && h) f.value = Math.round(h*i/(n+1)); }
