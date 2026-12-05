@@ -23,7 +23,7 @@
 <header class="hdr"><div class="wrap">
   <a class="logo" href="/" aria-label="BOKAR România, acasă"><img src="/img/logo-bokar.png" alt="BOKAR" width="158" height="52"><span>România</span></a>
   <button class="burger" type="button" aria-expanded="false" aria-controls="nav"><i aria-hidden="true"></i>Meniu</button>
-  <nav class="nav" id="nav" aria-label="Meniu principal"><a href="/" aria-current="page">Acasă</a><a href="/focare/">Focare și sobe</a><a href="/accesorii/">Grile și firide</a><a href="/garantie/">Verifică garanția</a><a href="/contact/">Contact</a>
+  <nav class="nav" id="nav" aria-label="Meniu principal"><a href="/" aria-current="page">Acasă</a><a href="/focare/">Focare și sobe</a><a href="/accesorii/">Grile și firide</a><a href="/noutati/">Noutăți</a><a href="/garantie/">Verifică garanția</a><a href="/contact/">Contact</a>
     <a class="b2b" href="/parteneri/">Parteneri B2B</a></nav></div></header>
 <main>
 
@@ -112,6 +112,11 @@
       <div style="margin-top:24px"><a class="btn btn-red" href="/accesorii/">Vezi grilele și firidele</a></div></div>
   </div></section>
 
+  <section class="sec" id="nvHome" hidden><div class="wrap">
+    <div class="sec-head"><div><span class="eyebrow">Noutăți</span><h2>Ce mai facem</h2></div><a class="btn btn-line" href="/noutati/">Toate noutățile</a></div>
+    <div class="grid" id="nvHomeList"></div>
+  </div></section>
+
   <section class="sec"><div class="wrap">
     <div class="sec-head"><div><span class="eyebrow">Întrebări frecvente</span><h2>Ce ne întreabă clienții</h2></div><a class="btn btn-line" href="/intrebari-frecvente/">Toate întrebările</a></div>
     <div class="faq"><details><summary>Ce este inclus în prețul unui focar BOKAR?</summary><p>Prețul de listă include focarul, rama și livrarea. Coșul de fum, placarea și montajul apar separat în oferta completă, pe care o primești după ce ne spui ce model te interesează și cum arată încăperea.</p></details><details><summary>Prețurile de pe site includ TVA?</summary><p>Da. Toate prețurile afișate pe bokar.ro sunt prețuri de listă recomandate, cu TVA inclus.</p></details><details><summary>Cine face montajul?</summary><p>Montajul se face în toată țara, prin partenerii BOKAR. Când trimiți o cerere de ofertă, te contactează importatorul sau un partener BOKAR din zona ta.</p></details><details><summary>Ce garanție au focarele BOKAR?</summary><p>Focarele BOKAR au garanție 5 ani. Pe pagina Verifică garanția poți vedea, după seria de șasiu, modelul, data montajului și până când e valabilă garanția.</p></details></div>
@@ -135,5 +140,10 @@
 <script src="/assets/data.js?v=ck971404"></script>
 <script src="/assets/site.js?v=ck971404"></script>
 
+<script src="/assets/noutati.js?v=nv1"></script>
+<script>
+(async () => { const L = (await nvAll()).slice(0,3); if(!L.length) return; const box = document.getElementById('nvHomeList');
+  box.innerHTML = L.map(nvCard).join(''); document.getElementById('nvHome').hidden = false; nvFillImgs(box, L); })();
+</script>
 </body>
 </html>

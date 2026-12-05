@@ -1,0 +1,19 @@
+REGULI FIRESTORE pentru secțiunea Noutăți de pe bokar.ro
+========================================================
+Unde: Firebase Console -> proiectul bokar-crm -> Firestore Database -> Rules.
+Lipește blocul de mai jos ÎN INTERIORUL lui "match /databases/{database}/documents { ... }",
+lângă celelalte reguli existente (nu șterge nimic din ce ai deja). Apoi apasă Publish.
+
+    match /noutati/{id} {
+      // oricine (site-ul public) citește doar articolele publicate
+      allow read: if resource.data.publicat == true;
+      // adminul scrie, vede ciornele și șterge
+      allow read, write: if request.auth != null
+        && get(/databases/$(database)/documents/roles/$(request.auth.uid)).data.role == 'admin';
+    }
+    match /noutatiImg/{id} {
+      // pozele articolelor sunt publice; doar adminul le încarcă
+      allow read: if true;
+      allow write: if request.auth != null
+        && get(/databases/$(database)/documents/roles/$(request.auth.uid)).data.role == 'admin';
+    }

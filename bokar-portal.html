@@ -356,6 +356,7 @@
   <button class="tab-btn" data-tab="leaduri">Lead-uri</button>
   <button class="tab-btn" data-tab="reclamatii">Reclamații</button>
   <button class="tab-btn" data-tab="actiuni">Acțiuni</button>
+  <button class="tab-btn" data-tab="noutati">Noutăți site</button>
 </div>
 <div id="partenerNav" class="tabs" style="display:none;">
   <button class="tab-btn active" data-tab="partAdauga">Adaugă ofertă</button>
@@ -409,6 +410,7 @@
     <div id="reclamatiiRoot"><div class="empty">Se încarcă…</div></div>
   </div>
 
+  <div id="tab-noutati" class="tab-content" style="display:none;"><div id="nvRoot"></div></div>
   <div id="tab-actiuni" class="tab-content" style="display:none;">
     <div class="subtabs">
       <button class="subtab-btn active" data-subtab="oferta">Ofertă nouă</button>
@@ -1988,6 +1990,7 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
     document.getElementById('bellBtn').classList.toggle('on', btn.dataset.tab==='notificari' || btn.dataset.tab==='partNotif');
     if(btn.dataset.tab==='notificari') ntOpened();
     if(btn.dataset.tab==='partNotif') pnOpened();
+    if(btn.dataset.tab==='noutati') nvRender();
   };
 });
 
@@ -4792,6 +4795,89 @@ async function cuDelete(c){
     CU.view = 'list'; await loadAll();
   }catch(e){ console.error(e); alert('Nu am putut șterge. Verifică conexiunea.'); }
 }
+/* ================= NOUTĂȚI pe bokar.ro: editor de articole =================
+   noutati/{id}: titlu, slug, categorie, data, rezumat, text, coperta (id poză), poze [id], publicat, updatedAt
+   noutatiImg/{id}: d (JPEG data URL, ~1600 px), w, h — pozele, citite public de site. */
+const NV_CAT = { eveniment:'Evenimente', proiect:'Proiecte', academie:'Academie', media:'Media', noutate:'Noutăți' };
+const NV = { list:null, edit:null, busy:false };
+function nvSlug(s){ return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,80) || 'articol'; }
+async function nvLoad(){ NV.list = (await safeGetAll('noutati')).sort((a,b) => String(b.data||'').localeCompare(String(a.data||''))); }
+async function nvRender(){
+  const root = document.getElementById('nvRoot'); if(!root) return;
+  if(!NV.list){ root.innerHTML = '<div class="card"><p class="hint">Se încarcă articolele…</p></div>'; await nvLoad(); }
+  if(NV.edit) return nvRenderEdit(root);
+  const L = NV.list || [];
+  root.innerHTML = `<div class="card"><div class="cu-top"><div><h2 style="margin:0">Noutăți pe bokar.ro</h2>
+      <div class="hint" style="margin-top:4px">Ce publici aici apare imediat pe <a href="https://bokar.ro/noutati/" target="_blank" rel="noopener">bokar.ro/noutati</a> și ultimele 3 pe prima pagină a site-ului.</div></div>
+      <button class="btn btn-primary" type="button" id="nvNew">+ Articol nou</button></div>
+    ${L.length ? `<div style="overflow-x:auto;margin-top:12px"><table><thead><tr><th>Data</th><th>Titlu</th><th>Categorie</th><th>Stare</th><th></th></tr></thead><tbody>
+      ${L.map(a => `<tr><td style="white-space:nowrap">${cuDRo(a.data)}</td><td><b>${cuEsc(a.titlu||'(fără titlu)')}</b></td><td>${cuEsc(NV_CAT[a.categorie]||a.categorie||'')}</td>
+        <td>${a.publicat ? '<span class="nt-badge" style="background:#1e6b39">Publicat</span>' : '<span class="nt-badge" style="background:#8a8a90">Ciornă</span>'}</td>
+        <td style="white-space:nowrap"><button class="btn btn-secondary cu-sm" type="button" data-nved="${cuEsc(a.id)}">Editează</button>
+        ${a.publicat ? ` <a class="btn btn-secondary cu-sm" href="https://bokar.ro/noutati/${encodeURIComponent(a.slug||'')}/" target="_blank" rel="noopener">Vezi pe site</a>` : ''}</td></tr>`).join('')}
+      </tbody></table></div>` : '<p class="hint" style="margin-top:12px">Niciun articol încă. Apasă „Articol nou”: un eveniment, un montaj deosebit, un curs sau o apariție în presă.</p>'}</div>`;
+  document.getElementById('nvNew').onclick = () => { NV.edit = { id:null, titlu:'', categorie:'proiect', data:cuToday(), rezumat:'', text:'', coperta:'', poze:[], publicat:false, _imgs:{} }; nvRender(); };
+  root.querySelectorAll('[data-nved]').forEach(b => b.onclick = () => { const a = L.find(x => x.id===b.dataset.nved); NV.edit = Object.assign({ _imgs:{} }, JSON.parse(JSON.stringify(a))); nvRender(); });
+}
+/* micșorează poza în browser: max 1600 px, JPEG; o recomprimă până încape sub ~700 KB */
+function nvCompress(file){ return new Promise((ok, no) => {
+  const fr = new FileReader(); fr.onerror = no; fr.onload = () => { const im = new Image(); im.onerror = () => no(new Error('Fișierul nu e o imagine pe care browserul o poate deschide (HEIC? salvează-l ca JPG).'));
+    im.onload = () => { let max = 1600, q = 0.82, out;
+      for(let k=0;k<6;k++){ const s = Math.min(1, max/Math.max(im.width, im.height)), c = document.createElement('canvas');
+        c.width = Math.round(im.width*s); c.height = Math.round(im.height*s); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        out = { d:c.toDataURL('image/jpeg', q), w:c.width, h:c.height }; if(out.d.length < 900000) break; q -= 0.08; max -= 200; }
+      ok(out); }; im.src = fr.result; }; fr.readAsDataURL(file); }); }
+async function nvImgSrc(id){ if(!id) return ''; if(NV.edit && NV.edit._imgs[id]) return NV.edit._imgs[id];
+  try{ const d = await db.collection('noutatiImg').doc(id).get(); const s = d.exists ? d.data().d : ''; if(NV.edit) NV.edit._imgs[id] = s; return s; }catch(e){ return ''; } }
+async function nvRenderEdit(root){
+  const a = NV.edit, opt = Object.entries(NV_CAT).map(([k,v]) => `<option value="${k}"${a.categorie===k?' selected':''}>${v}</option>`).join('');
+  const ids = [a.coperta, ...(a.poze||[])].filter(Boolean);
+  await Promise.all(ids.map(nvImgSrc));
+  root.innerHTML = `<div class="card"><div class="cu-top"><h2 style="margin:0">${a.id ? 'Editează articolul' : 'Articol nou'}</h2>
+      <button class="btn btn-secondary" type="button" id="nvBack">← Înapoi la listă</button></div>
+    <div class="field-row"><div class="field" style="flex:3"><label>Titlu</label><input id="nvT" value="${cuEsc(a.titlu)}" maxlength="120" placeholder="ex. Focar BOKAR de colț într-un living din Bacău"></div>
+      <div class="field"><label>Categorie</label><select id="nvC">${opt}</select></div><div class="field"><label>Data</label><input id="nvD" type="date" value="${cuEsc(a.data)}"></div></div>
+    <div class="field"><label>Rezumat (opțional, apare pe card; dacă îl lași gol, se ia începutul textului)</label><input id="nvR" value="${cuEsc(a.rezumat||'')}" maxlength="220"></div>
+    <div class="field"><label>Textul articolului</label><textarea id="nvX" rows="12" style="width:100%;font:inherit;line-height:1.55">${cuEsc(a.text||'')}</textarea>
+      <div class="hint">Un rând gol între paragrafe. **cuvinte** = îngroșat. Rând care începe cu „- ” = listă. Rând care începe cu „## ” = subtitlu.</div></div>
+    <div class="field"><label>Poza principală</label>
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">${a.coperta ? `<img src="${a._imgs[a.coperta]}" alt="" style="height:110px;border-radius:8px;border:1px solid var(--line)">` : '<span class="hint">Nicio poză aleasă.</span>'}
+        <input type="file" id="nvCov" accept="image/*"></div></div>
+    <div class="field"><label>Galerie (opțional)</label>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start">${(a.poze||[]).map((p,i) => `<div style="position:relative"><img src="${a._imgs[p]||''}" alt="" style="height:90px;border-radius:8px;border:1px solid var(--line);display:block">
+        <button type="button" class="btn btn-secondary cu-sm" data-nvdel="${i}" style="position:absolute;top:4px;right:4px;padding:2px 8px" aria-label="Scoate poza">×</button></div>`).join('')}
+        <input type="file" id="nvGal" accept="image/*" multiple></div></div>
+    <div class="msg" id="nvMsg"></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
+      <button class="btn btn-primary" type="button" id="nvPub">${a.publicat ? 'Salvează (rămâne publicat)' : 'Publică pe site'}</button>
+      <button class="btn btn-secondary" type="button" id="nvDraft">${a.publicat ? 'Retrage de pe site (ciornă)' : 'Salvează ca ciornă'}</button>
+      ${a.id ? '<button class="btn btn-secondary" type="button" id="nvDel" style="margin-left:auto;color:var(--danger,#b3261e)">Șterge articolul</button>' : ''}</div></div>`;
+  const rd = () => { a.titlu = document.getElementById('nvT').value.trim(); a.categorie = document.getElementById('nvC').value; a.data = document.getElementById('nvD').value || cuToday();
+    a.rezumat = document.getElementById('nvR').value.trim(); a.text = document.getElementById('nvX').value; };
+  const msg = t => { document.getElementById('nvMsg').textContent = t; };
+  document.getElementById('nvBack').onclick = () => { NV.edit = null; nvRender(); };
+  const up = async (files, cover) => { rd(); for(const f of files){ try{ msg('Se pregătește poza…'); const im = await nvCompress(f);
+      const ref = db.collection('noutatiImg').doc(); await ref.set(Object.assign(im, { createdAt:cuToday() })); a._imgs[ref.id] = im.d;
+      if(cover) a.coperta = ref.id; else a.poze = [...(a.poze||[]), ref.id]; }catch(e){ console.error(e); alert(e.message || 'Nu am putut încărca poza.'); } } msg(''); nvRenderEdit(root); };
+  document.getElementById('nvCov').onchange = e => up([...e.target.files].slice(0,1), true);
+  document.getElementById('nvGal').onchange = e => up([...e.target.files].slice(0,12), false);
+  root.querySelectorAll('[data-nvdel]').forEach(b => b.onclick = () => { rd(); a.poze.splice(+b.dataset.nvdel, 1); nvRenderEdit(root); });
+  const save = async pub => { rd(); if(!a.titlu){ alert('Scrie un titlu.'); return; } if(pub && !a.coperta){ alert('Alege o poză principală înainte să publici.'); return; }
+    if(NV.busy) return; NV.busy = true; msg('Se salvează…');
+    try{
+      let slug = a.slug || nvSlug(a.titlu); const alt = (NV.list||[]).filter(x => x.id!==a.id).map(x => x.slug);
+      if(alt.includes(slug)){ let k = 2; while(alt.includes(`${slug}-${k}`)) k++; slug = `${slug}-${k}`; }
+      const doc = { titlu:a.titlu, slug, categorie:a.categorie, data:a.data, rezumat:a.rezumat, text:a.text, coperta:a.coperta||'', poze:a.poze||[], publicat:!!pub, updatedAt:new Date().toISOString(), autor:(currentUser&&currentUser.email)||'' };
+      if(a.id) await db.collection('noutati').doc(a.id).set(doc); else { const r = await db.collection('noutati').add(doc); a.id = r.id; }
+      NV.edit = null; await nvLoad(); nvRender();
+    }catch(e){ console.error(e); msg(''); alert('Nu am putut salva. Dacă e prima dată, verifică regulile Firestore pentru „noutati”.\n\n' + (e.message||e)); }
+    finally{ NV.busy = false; } };
+  document.getElementById('nvPub').onclick = () => save(true);
+  document.getElementById('nvDraft').onclick = () => save(false);
+  const del = document.getElementById('nvDel'); if(del) del.onclick = async () => { if(!confirm('Ștergi definitiv articolul? Pozele lui rămân în arhivă.')) return;
+    try{ await db.collection('noutati').doc(a.id).delete(); NV.edit = null; await nvLoad(); nvRender(); }catch(e){ alert('Nu am putut șterge.'); } };
+}
+
 /* ================= ASISTENT: urmărește datele portalului și propune ce e de făcut =================
    Reguli simple peste CACHE (fără servicii externe). Fiecare sugestie are prioritate, explicație și un buton care duce acolo.
    „Amână 7 zile” / „Am rezolvat” se țin în browser (bokarAsHide). */
