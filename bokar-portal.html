@@ -4802,7 +4802,9 @@ async function cuDelete(c){
    pagina statică a articolului (SEO, previzualizare la distribuire) și actualizează sitemap-ul. */
 const NV_BUILD_HOOK = '';   // URL-ul build hook din Netlify → bokar-romania → Build hooks
 function nvRebuild(motiv){ if(!NV_BUILD_HOOK) return; try{ fetch(NV_BUILD_HOOK + '?trigger_title=' + encodeURIComponent('Portal: ' + motiv), { method:'POST', mode:'no-cors' }); }catch(e){} }
-const NV_CAT = { eveniment:'Evenimente', proiect:'Proiecte', academie:'Academie', media:'Media', noutate:'Noutăți' };
+/* aceleași categorii ca pe site (_bokar-ro/assets/noutati.js → NV_CATS). Pe site apar doar cele care au articole publicate. */
+const NV_CAT = { produse:'Produse noi', tehnic:'Articole tehnice', eveniment:'Târguri și evenimente', proiect:'Proiecte realizate', media:'Apariții media', academie:'Academie', noutate:'Noutăți BOKAR' };
+const NV_SLUG_REZ = ['produse-noi','articole-tehnice','targuri-si-evenimente','proiecte-realizate','aparitii-media','academie','noutati-bokar','img'];
 const NV = { list:null, edit:null, busy:false };
 function nvSlug(s){ return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,80) || 'articol'; }
 async function nvLoad(){ NV.list = (await safeGetAll('noutati')).sort((a,b) => String(b.data||'').localeCompare(String(a.data||''))); }
@@ -4869,7 +4871,7 @@ async function nvRenderEdit(root){
   const save = async pub => { rd(); if(!a.titlu){ alert('Scrie un titlu.'); return; } if(pub && !a.coperta){ alert('Alege o poză principală înainte să publici.'); return; }
     if(NV.busy) return; NV.busy = true; msg('Se salvează…');
     try{
-      let slug = a.slug || nvSlug(a.titlu); const alt = (NV.list||[]).filter(x => x.id!==a.id).map(x => x.slug);
+      let slug = a.slug || nvSlug(a.titlu); const alt = (NV.list||[]).filter(x => x.id!==a.id).map(x => x.slug).concat(NV_SLUG_REZ);
       if(alt.includes(slug)){ let k = 2; while(alt.includes(`${slug}-${k}`)) k++; slug = `${slug}-${k}`; }
       const doc = { titlu:a.titlu, slug, categorie:a.categorie, data:a.data, rezumat:a.rezumat, text:a.text, coperta:a.coperta||'', poze:a.poze||[], publicat:!!pub, updatedAt:new Date().toISOString(), autor:(currentUser&&currentUser.email)||'' };
       const eraPublicat = !!(NV.list||[]).find(x => x.id===a.id && x.publicat);

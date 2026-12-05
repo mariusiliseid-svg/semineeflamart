@@ -46,13 +46,14 @@
 <script src="/assets/noutati.js?v=nv2"></script>
 <script>
 (async () => {
+  { const k = nvCatFromPath(); if(k){ location.replace('/noutati/#' + NV_CATS[k].url); return; } }
   const slug = decodeURIComponent((location.pathname.match(/\/noutati\/([^\/]+)/)||[])[1]||'');
   const list = await nvAll(), a = list.find(x => x.slug===slug), box = document.getElementById('nvArt');
   if(!a){ box.innerHTML = '<h1 style="font-size:34px;margin-top:24px">Articolul nu mai e disponibil</h1><p class="muted">Vezi <a href="/noutati/">toate noutățile</a>.</p>'; return; }
   document.title = a.titlu + ' | BOKAR România';
   const md = document.querySelector('meta[name="description"]'); if(md) md.setAttribute('content', nvRezumat(a));
   const cl = document.querySelector('link[rel="canonical"]'); if(cl) cl.setAttribute('href', 'https://bokar.ro/noutati/' + a.slug + '/');
-  box.innerHTML = `<span class="eyebrow" style="color:var(--red);display:block;margin-top:24px">${esc(NV_CAT[a.categorie]||'Noutăți')} · ${esc(nvData(a.data))}</span>
+  box.innerHTML = `<span class="eyebrow" style="color:var(--red);display:block;margin-top:24px"><a href="${nvCatUrl(a.categorie)}" style="color:inherit;text-decoration:none">${esc(NV_CAT[a.categorie]||'Noutăți')}</a> · ${esc(nvData(a.data))}</span>
     <h1 style="font-size:clamp(30px,4vw,46px);font-weight:800;margin:10px 0 0;text-wrap:balance">${esc(a.titlu)}</h1>
     <img class="nv-hero" id="nvHero" alt="${esc(a.titlu)}" hidden>
     <div style="margin-top:20px">${nvText(a.text)}</div>

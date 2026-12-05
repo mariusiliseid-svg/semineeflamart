@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Noutăți și evenimente | BOKAR România</title>
-<meta name="description" content="Evenimente, montaje deosebite, cursuri pentru parteneri și apariții în presă despre focarele BOKAR din România.">
+<title>Noutăți, produse noi și articole tehnice | BOKAR România</title>
+<meta name="description" content="Produse noi, articole tehnice, târguri, proiecte realizate și apariții în presă despre focarele BOKAR din România.">
 <link rel="canonical" href="https://bokar.ro/noutati/">
 <meta name="theme-color" content="#aa394b">
 <meta property="og:type" content="website"><meta property="og:locale" content="ro_RO"><meta property="og:site_name" content="BOKAR România">
-<meta property="og:title" content="Noutăți și evenimente | BOKAR România"><meta property="og:description" content="Evenimente, montaje deosebite, cursuri pentru parteneri și apariții în presă despre focarele BOKAR din România.">
+<meta property="og:title" content="Noutăți, produse noi și articole tehnice | BOKAR România"><meta property="og:description" content="Produse noi, articole tehnice, târguri, proiecte realizate și apariții în presă despre focarele BOKAR din România.">
 <meta property="og:url" content="https://bokar.ro/noutati/"><meta property="og:image" content="https://bokar.ro/img/int-colt.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/img/logo-icon.png" type="image/png">
@@ -27,11 +27,11 @@
 <main>
   <section class="sec" style="padding-top:56px"><div class="wrap">
     <span class="eyebrow" style="color:var(--red)">Noutăți BOKAR România</span>
-    <h1 style="font-size:clamp(32px,4.2vw,50px);font-weight:800;margin:12px 0 14px">Evenimente, proiecte și noutăți</h1>
-    <p class="muted" style="max-width:62ch;margin-bottom:30px">Montaje deosebite, cursuri pentru parteneri, târguri și apariții în presă. Ce se mai întâmplă cu BOKAR în România.</p>
-    <div class="nv-chips" id="nvChips" role="group" aria-label="Filtrează după categorie"></div>
+    <h1 id="nvH1" style="font-size:clamp(32px,4.2vw,50px);font-weight:800;margin:12px 0 14px">Noutăți BOKAR</h1>
+    <p class="muted" id="nvIntro" style="max-width:62ch;margin-bottom:30px">Produse noi, articole tehnice, târguri, proiecte realizate și apariții în presă. Ce se mai întâmplă cu BOKAR în România.</p>
+    <nav class="nv-chips" id="nvChips" aria-label="Categorii"><a href="/noutati/" aria-current="page">Toate</a><a href="/noutati/targuri-si-evenimente/">Târguri și evenimente</a></nav>
     <div class="grid" id="nvList"><a class="card nv-card" href="/noutati/targul-de-casa-si-de-craciun-bacau-2026/">
-  <div class="ph nv-ph"><img src="/noutati/img/expo-stand-1.jpg" data-nvimg="targul-de-casa-si-de-craciun-bacau-2026" alt="Focarele BOKAR, la Târgul de Casă și de Crăciun din Bacău" loading="lazy"><span class="tag">Evenimente</span></div>
+  <div class="ph nv-ph"><img src="/noutati/img/expo-stand-1.jpg" data-nvimg="targul-de-casa-si-de-craciun-bacau-2026" alt="Focarele BOKAR, la Târgul de Casă și de Crăciun din Bacău" loading="lazy"><span class="tag">Târguri și evenimente</span></div>
   <div class="cb"><span class="meta">5 decembrie 2026</span><h3>Focarele BOKAR, la Târgul de Casă și de Crăciun din Bacău</h3><p class="nv-rez">Focarele BOKAR pot fi văzute la standul Flamart, la Târgul de Casă și de Crăciun de la Central Plaza Bacău, ediția a 4-a.</p></div></a></div>
   </div></section>
 </main>
@@ -52,13 +52,13 @@
 <script>
 (async () => {
   const list = await nvAll(), box = document.getElementById('nvList'), chips = document.getElementById('nvChips');
-  if(!list.length){ box.innerHTML = '<p class="muted">Primele noutăți apar în curând.</p>'; return; }
-  const cats = ['toate', ...Object.keys(NV_CAT).filter(k => list.some(a => a.categorie===k))]; let cur = 'toate';
-  const draw = () => { const L = cur==='toate' ? list : list.filter(a => a.categorie===cur); box.innerHTML = L.map(nvCard).join(''); nvFillImgs(box, L);
-    chips.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c===cur)); };
-  chips.innerHTML = cats.length>2 ? cats.map(c => `<button type="button" data-c="${c}">${c==='toate'?'Toate':NV_CAT[c]}</button>`).join('') : '';
-  chips.querySelectorAll('button').forEach(b => b.onclick = () => { cur = b.dataset.c; draw(); });
-  draw();
+  const hk = (location.hash.slice(1)), cur = nvCatFromPath() || Object.keys(NV_CATS).find(k => NV_CATS[k].url===hk) || '';
+  if(cur && !document.body.dataset.cat){ const c = NV_CATS[cur]; document.title = c.nume + ' | Noutăți BOKAR România';
+    const h = document.getElementById('nvH1'), d = document.getElementById('nvIntro'); if(h) h.textContent = c.nume; if(d) d.textContent = c.desc; }
+  const L = cur ? list.filter(a => a.categorie===cur) : list;
+  chips.innerHTML = nvChips(list, cur);
+  if(!L.length){ box.innerHTML = '<p class="muted">Primele articole apar în curând.</p>'; return; }
+  box.innerHTML = L.map(nvCard).join(''); nvFillImgs(box, L);
 })();
 </script>
 </body>

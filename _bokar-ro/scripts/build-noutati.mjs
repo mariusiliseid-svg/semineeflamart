@@ -13,7 +13,11 @@ const P = (...a) => path.join(ROOT, ...a);
 const rd = f => fs.readFileSync(P(f), 'utf8');
 const log = (...a) => console.log('[noutati]', ...a);
 
-const NV_CAT = { eveniment:'Evenimente', proiect:'Proiecte', academie:'Academie', media:'Media', noutate:'Noutăți' };
+/* categoriile vin din assets/noutati.js (o singură listă pentru site și pentru generator) */
+const NV_CATS = JSON.parse((fs.readFileSync(P('assets/noutati.js'), 'utf8').match(/\/\*cats\*\/([\s\S]*?)\/\*\/cats\*\//)||[])[1] || '{}');
+const NV_CAT = Object.fromEntries(Object.entries(NV_CATS).map(([k,v]) => [k, v.nume]));
+const catUrl = k => NV_CATS[k] ? `/noutati/${NV_CATS[k].url}/` : '/noutati/';
+const CAT_URLS = new Set(Object.values(NV_CATS).map(v => v.url).concat(['img', 'articol.html', 'articole.json']));
 const LUNI = ['ianuarie','februarie','martie','aprilie','mai','iunie','iulie','august','septembrie','octombrie','noiembrie','decembrie'];
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const dataRo = d => { const m = String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${+m[3]} ${LUNI[+m[2]-1]} ${m[1]}` : ''; };
@@ -104,7 +108,8 @@ function articlePage(a, img){
     { '@context':'https://schema.org', '@type':'BreadcrumbList', itemListElement: [
       { '@type':'ListItem', position:1, name:'Acasă', item: SITE + '/' },
       { '@type':'ListItem', position:2, name:'Noutăți', item: SITE + '/noutati/' },
-      { '@type':'ListItem', position:3, name: a.titlu, item: url } ] },
+      ...(NV_CATS[a.categorie] ? [{ '@type':'ListItem', position:3, name: cat, item: SITE + catUrl(a.categorie) }] : []),
+      { '@type':'ListItem', position: NV_CATS[a.categorie] ? 4 : 3, name: a.titlu, item: url } ] },
     { '@context':'https://schema.org', '@type':'Organization', '@id': `${SITE}/#org`, name:'BOKAR România', url: SITE, logo: `${SITE}/img/logo-bokar.png`,
       email:'contact@flamart.ro', telephone:'+40757355813', brand: { '@type':'Brand', name:'BOKAR' } }
   ];
@@ -131,9 +136,9 @@ ${ld.map(ldJson).join('\n')}
 </head>
 ${bodyTop.replace(/<body>/, '<body>')}
   <section class="sec" style="padding-top:48px"><div class="wrap">
-    <nav class="nv-bc" aria-label="Breadcrumb"><a href="/">Acasă</a> › <a href="/noutati/">Noutăți</a> › <span>${esc(cat)}</span></nav>
+    <nav class="nv-bc" aria-label="Breadcrumb"><a href="/">Acasă</a> › <a href="/noutati/">Noutăți</a> › <a href="${catUrl(a.categorie)}">${esc(cat)}</a></nav>
     <article class="nv-art">
-      <span class="eyebrow" style="color:var(--red);display:block;margin-top:20px">${esc(cat)} · <time datetime="${d}">${esc(dataRo(d))}</time></span>
+      <span class="eyebrow" style="color:var(--red);display:block;margin-top:20px"><a href="${catUrl(a.categorie)}" style="color:inherit;text-decoration:none">${esc(cat)}</a> · <time datetime="${d}">${esc(dataRo(d))}</time></span>
       <h1 style="font-size:clamp(30px,4vw,46px);font-weight:800;margin:10px 0 0;text-wrap:balance">${esc(a.titlu)}</h1>
       ${shareHtml(url, a.titlu)}
       ${hero}
@@ -166,7 +171,7 @@ async function main(){
   try{ site = JSON.parse(rd('noutati/articole.json')).map(a => Object.assign({ sursa:'site' }, a)); }catch(e){ log('articole.json invalid:', e.message); }
   const portal = await fromPortal();
   const seen = new Set();
-  const all = [...site, ...portal].filter(a => slugOk(a.slug) && a.titlu && !seen.has(a.slug) && seen.add(a.slug))
+  const all = [...site, ...portal].filter(a => { if(CAT_URLS.has(a.slug)){ log('slug rezervat pentru o categorie, sărit:', a.slug); return false; } return slugOk(a.slug) && a.titlu && !seen.has(a.slug) && seen.add(a.slug); })
     .sort((x,y) => String(y.data||'').localeCompare(String(x.data||'')));
   log(`${site.length} din site, ${portal.length} din portal → ${all.length} articole`);
 
@@ -179,17 +184,44 @@ async function main(){
     fs.writeFileSync(path.join(dir, 'index.html'), articlePage(a, img));
   }
 
-  /* lista /noutati/ pre-randată (scriptul paginii o reface oricum, cu filtrele) */
-  const listF = P('noutati/index.html'); let list = fs.readFileSync(listF, 'utf8');
-  if(all.length) list = list.replace(/(<div class="grid" id="nvList">)[\s\S]*?(<\/div>\s*<\/div><\/section>)/, `$1${all.map(a => card(a, covers[a.slug])).join('\n')}$2`);
-  fs.writeFileSync(listF, list);
+  /* lista /noutati/ și paginile de categorie (doar pentru categoriile care au articole) */
+  const listF = P('noutati/index.html'), base = fs.readFileSync(listF, 'utf8');
+  const chips = cur => { const ks = Object.keys(NV_CATS).filter(k => all.some(a => a.categorie===k)); if(!ks.length) return '';
+    return `<a href="/noutati/"${cur ? '' : ' aria-current="page"'}>Toate</a>` + ks.map(k => `<a href="${catUrl(k)}"${cur===k ? ' aria-current="page"' : ''}>${esc(NV_CATS[k].nume)}</a>`).join(''); };
+  const fill = (html, L, cur) => html
+    .replace(/(<nav class="nv-chips" id="nvChips"[^>]*>)[\s\S]*?(<\/nav>)/, `$1${chips(cur)}$2`)
+    .replace(/(<div class="grid" id="nvList">)[\s\S]*?(<\/div>\s*<\/div><\/section>)/, `$1${L.length ? L.map(a => card(a, covers[a.slug])).join('\n') : '<p class="muted">Primele articole apar în curând.</p>'}$2`);
+  fs.writeFileSync(listF, fill(base, all, ''));
+  const cats = Object.keys(NV_CATS).filter(k => all.some(a => a.categorie===k));
+  for(const k of cats){
+    const c = NV_CATS[k], url = SITE + catUrl(k), L = all.filter(a => a.categorie===k), t = `${c.nume} | Noutăți BOKAR România`;
+    const og = covers[L[0].slug] ? SITE + covers[L[0].slug] : `${SITE}/img/int-colt.jpg`;
+    let h = fill(base, L, k)
+      .replace(/<title>[^<]*<\/title>/, `<title>${esc(t)}</title>`)
+      .replace(/(<meta name="description" content=")[^"]*/, `$1${esc(c.desc)}`)
+      .replace(/(<link rel="canonical" href=")[^"]*/, `$1${url}`)
+      .replace(/(<meta property="og:title" content=")[^"]*/, `$1${esc(t)}`)
+      .replace(/(<meta property="og:description" content=")[^"]*/, `$1${esc(c.desc)}`)
+      .replace(/(<meta property="og:url" content=")[^"]*/, `$1${url}`)
+      .replace(/(<meta property="og:image" content=")[^"]*/, `$1${esc(og)}`)
+      .replace(/(<h1 id="nvH1"[^>]*>)[^<]*/, `$1${esc(c.nume)}`)
+      .replace(/(<p class="muted" id="nvIntro"[^>]*>)[^<]*/, `$1${esc(c.desc)}`)
+      .replace(/<body>/, `<body data-cat="${k}">`)
+      .replace(/(<span class="eyebrow"[^>]*>)Noutăți BOKAR România(<\/span>)/, `$1<a href="/noutati/" style="color:inherit;text-decoration:none">Noutăți BOKAR România</a>$2`)
+      .replace('</head>', ldJson({ '@context':'https://schema.org', '@type':'BreadcrumbList', itemListElement: [
+        { '@type':'ListItem', position:1, name:'Acasă', item: SITE + '/' }, { '@type':'ListItem', position:2, name:'Noutăți', item: SITE + '/noutati/' },
+        { '@type':'ListItem', position:3, name: c.nume, item: url } ] }) + '\n</head>');
+    const dir = P('noutati', c.url); fs.mkdirSync(dir, { recursive:true }); fs.writeFileSync(path.join(dir, 'index.html'), h);
+  }
+  log('categorii cu articole:', cats.map(k => NV_CATS[k].nume).join(', ') || '—');
 
   /* sitemap */
   const smF = P('sitemap.xml'); let sm = fs.readFileSync(smF, 'utf8');
   sm = sm.replace(/\s*<!-- noutati:start -->[\s\S]*?<!-- noutati:end -->/, '');
   const last = all.length ? zi(all[0].data) : '';
   sm = sm.replace(/(<url><loc>https:\/\/bokar\.ro\/noutati\/<\/loc><lastmod>)[^<]*(<\/lastmod><\/url>)/, (m, x, y) => last ? x + last + y : m);
-  const urls = all.map(a => `  <url><loc>${SITE}/noutati/${a.slug}/</loc><lastmod>${zi(a.actualizat)||zi(a.data)}</lastmod>${covers[a.slug] ? `<image:image><image:loc>${SITE}${covers[a.slug]}</image:loc></image:image>` : ''}</url>`).join('\n');
+  const catLines = cats.map(k => `  <url><loc>${SITE}${catUrl(k)}</loc><lastmod>${zi(all.find(a => a.categorie===k).data)}</lastmod></url>`);
+  const urls = catLines.concat(all.map(a => `  <url><loc>${SITE}/noutati/${a.slug}/</loc><lastmod>${zi(a.actualizat)||zi(a.data)}</lastmod>${covers[a.slug] ? `<image:image><image:loc>${SITE}${covers[a.slug]}</image:loc></image:image>` : ''}</url>`)).join('\n');
   sm = sm.replace('</urlset>', `  <!-- noutati:start -->\n${urls}\n  <!-- noutati:end -->\n</urlset>`);
   if(!/xmlns:image=/.test(sm)) sm = sm.replace(/<urlset([^>]*)>/, '<urlset$1 xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">');
   fs.writeFileSync(smF, sm);

@@ -15,10 +15,14 @@ logica (meniu, cerere de ofertă → CRM, cookie-uri, Google Analytics/Ads) în 
 Articolele vin din două locuri și se amestecă după dată:
 1. **Din portal** (tab „Noutăți site”): colecția Firestore `noutati` (doar `publicat: true`), pozele în `noutatiImg`. Reguli: `reguli-firestore-noutati.txt`.
 2. **Direct din site**: `noutati/articole.json`, o listă de obiecte
-   `{ "slug", "titlu", "categorie" (eveniment|proiect|academie|media|noutate), "data": "AAAA-LL-ZZ", "rezumat"?, "text", "coperta": "/noutati/img/...", "og"?: "/noutati/img/...-og.jpg" (1200×630, previzualizarea la distribuire), "poze": [...] }`.
+   `{ "slug", "titlu", "categorie" (produse|tehnic|eveniment|proiect|media|academie|noutate), "data": "AAAA-LL-ZZ", "rezumat"?, "text", "coperta": "/noutati/img/...", "og"?: "/noutati/img/...-og.jpg" (1200×630, previzualizarea la distribuire), "poze": [...] }`.
    Pozele stau în `noutati/img/`. Textul: paragrafe separate de un rând gol, `## subtitlu`, `- listă`, `**îngroșat**`.
 
 Adresa unui articol: `/noutati/<slug>/`.
+
+**Categorii:** definite o singură dată în `assets/noutati.js` (`NV_CATS`: nume, adresă, descriere) și în portal (`NV_CAT`).
+Fiecare categorie are pagina ei, de ex. `/noutati/produse-noi/`, dar apare (în filtre, sitemap și ca pagină) doar după ce are cel puțin un articol publicat.
+Adresele categoriilor sunt rezervate: niciun articol nu poate avea același slug.
 
 **SEO și distribuire:** la fiecare publicare Netlify rulează `scripts/build-noutati.mjs` (vezi `netlify.toml`). Scriptul generează
 `noutati/<slug>/index.html` static pentru fiecare articol (titlu, descriere, canonical, Open Graph, schema BlogPosting + Breadcrumb,
