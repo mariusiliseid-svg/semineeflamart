@@ -43,7 +43,7 @@
 <script src="/assets/data.js?v=ck971404"></script>
 <script src="/assets/site.js?v=ck971404"></script>
 
-<script src="/assets/noutati.js?v=nv1"></script>
+<script src="/assets/noutati.js?v=nv2"></script>
 <script>
 (async () => {
   const slug = decodeURIComponent((location.pathname.match(/\/noutati\/([^\/]+)/)||[])[1]||'');
@@ -57,7 +57,8 @@
     <img class="nv-hero" id="nvHero" alt="${esc(a.titlu)}" hidden>
     <div style="margin-top:20px">${nvText(a.text)}</div>
     <div class="nv-gal" id="nvGal"></div>
-    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:36px"><button class="btn btn-red" type="button" data-ask="Am citit articolul „${esc(a.titlu)}” și aș vrea o ofertă. ">Cere o ofertă</button><a class="btn btn-line" href="/focare/">Vezi focarele</a></div>`;
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:36px"><button class="btn btn-red" type="button" data-ask="Am citit articolul „${esc(a.titlu)}” și aș vrea o ofertă. ">Cere o ofertă</button><a class="btn btn-line" href="/focare/">Vezi focarele</a></div>${nvShareBox('https://bokar.ro/noutati/' + a.slug + '/', a.titlu)}`;
+  nvBindShare(box);
   box.querySelectorAll('[data-ask]').forEach(b => b.onclick = () => { openLead(null, b.dataset.ask); const v = document.getElementById('lmVar'); if(v) v.value = ''; });
   const h = await nvImg(a, a.coperta); if(h){ const im = document.getElementById('nvHero'); im.src = h; im.hidden = false; }
   const g = document.getElementById('nvGal'); for(const id of (a.poze||[])){ const s = await nvImg(a, id); if(s){ const im = document.createElement('img'); im.src = s; im.alt = a.titlu; im.loading = 'lazy'; g.append(im); } }

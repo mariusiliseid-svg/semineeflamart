@@ -35,3 +35,17 @@ function nvCard(a){ return `<a class="card nv-card" href="/noutati/${encodeURICo
   <div class="ph nv-ph"><img data-nvimg="${esc(a.slug)}" alt="${esc(a.titlu)}" loading="lazy"><span class="tag">${esc(NV_CAT[a.categorie]||'Noutăți')}</span></div>
   <div class="cb"><span class="meta">${esc(nvData(a.data))}</span><h3>${esc(a.titlu)}</h3><p class="nv-rez">${esc(nvRezumat(a))}</p></div></a>`; }
 async function nvFillImgs(root, list){ for(const el of root.querySelectorAll('[data-nvimg]')){ const a = list.find(x => x.slug===el.dataset.nvimg); const s = a && await nvImg(a, a.coperta); if(s) el.src = s; else el.closest('.nv-ph').classList.add('nv-noimg'); } }
+/* butoane de distribuire: copiază linkul, distribuire nativă pe telefon, evenimente în Analytics */
+function nvBindShare(root){
+  root.querySelectorAll('.nv-share').forEach(box => {
+    const url = box.dataset.url, title = box.dataset.title, tr = n => { try{ track('share', { method:n, content_type:'articol', item_id:url }); }catch(e){} };
+    box.querySelectorAll('a[data-net]').forEach(a => a.addEventListener('click', () => tr(a.dataset.net)));
+    const cp = box.querySelector('[data-copy]'); if(cp) cp.onclick = async () => { try{ await navigator.clipboard.writeText(url); }catch(e){ prompt('Copiază linkul:', url); return; }
+      const b = cp.querySelector('b'), t = b.textContent; b.textContent = 'Link copiat'; setTimeout(() => b.textContent = t, 1800); tr('copy'); };
+    const nt = box.querySelector('[data-native]'); if(nt && navigator.share){ nt.hidden = false; nt.onclick = () => navigator.share({ title, url }).then(() => tr('native')).catch(() => {}); }
+  });
+}
+(() => { const s = document.createElement('style'); s.textContent = `.nv-share{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:22px 0 4px;font-size:14px}.nv-share>span{color:#6a6a72;font-weight:600;margin-right:2px}.nv-share a,.nv-share button{display:inline-flex;align-items:center;gap:7px;font:inherit;font-size:14px;font-weight:600;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer;text-decoration:none;transition:border-color .15s,color .15s}.nv-share a:hover,.nv-share button:hover{border-color:var(--red);color:var(--red)}.nv-share b{font-weight:600}.nv-share [hidden]{display:none}@media(max-width:560px){.nv-share b{display:none}.nv-share a,.nv-share button{padding:9px}}.nv-bc{font-size:14px;color:#6a6a72}.nv-bc a{color:inherit;font-weight:600;text-decoration:none}.nv-bc a:hover{color:var(--red)}`; document.head.append(s); })();
+/* aceleași butoane, pentru articolele afișate dinamic (încă negenerate static) */
+function nvShareBox(url, title){ const u = encodeURIComponent(url), t = encodeURIComponent(title);
+  return `<div class="nv-share" data-url="${esc(url)}" data-title="${esc(title)}"><span>Distribuie:</span><a href="https://www.facebook.com/sharer/sharer.php?u=${u}" target="_blank" rel="noopener" data-net="facebook">Facebook</a><a href="https://wa.me/?text=${t}%20${u}" target="_blank" rel="noopener" data-net="whatsapp">WhatsApp</a><a href="https://www.linkedin.com/sharing/share-offsite/?url=${u}" target="_blank" rel="noopener" data-net="linkedin">LinkedIn</a><button type="button" data-copy><b>Copiază linkul</b></button><button type="button" data-native hidden><b>Distribuie</b></button></div>`; }

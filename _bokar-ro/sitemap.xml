@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url><loc>https://bokar.ro/</loc><lastmod>2026-10-18</lastmod></url>
   <url><loc>https://bokar.ro/focare/</loc><lastmod>2026-10-18</lastmod></url>
   <url><loc>https://bokar.ro/focare/bokar-6050/</loc><lastmod>2026-10-18</lastmod></url>
@@ -31,7 +31,10 @@
   <url><loc>https://bokar.ro/garantie/</loc><lastmod>2026-10-18</lastmod></url>
   <url><loc>https://bokar.ro/parteneri/</loc><lastmod>2026-10-18</lastmod></url>
   <url><loc>https://bokar.ro/contact/</loc><lastmod>2026-10-18</lastmod></url>
-<url><loc>https://bokar.ro/noutati/</loc><lastmod>2026-10-18</lastmod></url>
+<url><loc>https://bokar.ro/noutati/</loc><lastmod>2026-12-05</lastmod></url>
   <url><loc>https://bokar.ro/intrebari-frecvente/</loc><lastmod>2026-10-18</lastmod></url>
   <url><loc>https://bokar.ro/confidentialitate/</loc><lastmod>2026-10-18</lastmod></url>
+  <!-- noutati:start -->
+  <url><loc>https://bokar.ro/noutati/targul-de-casa-si-de-craciun-bacau-2026/</loc><lastmod>2026-12-05</lastmod><image:image><image:loc>https://bokar.ro/noutati/img/expo-stand-1.jpg</image:loc></image:image></url>
+  <!-- noutati:end -->
 </urlset>

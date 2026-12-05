@@ -1,6 +1,11 @@
 # Proiectul Netlify „bokar-romania” (bokar.ro) publică doar acest folder (Base directory: _bokar-ro).
 [build]
   publish = "."
-  command = ""
+  # Generează paginile statice pentru Noutăți (SEO) din articole.json + articolele publicate din portal.
+  command = "node scripts/build-noutati.mjs"
   # Republică doar când se schimbă ceva în _bokar-ro, nu la fiecare modificare din restul repo-ului.
-  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- ."
+  # Excepție: publicarea pornită din portal (build hook) rulează mereu, ca să apară articolul nou.
+  ignore = "[ -z \"$INCOMING_HOOK_TITLE\" ] && git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- ."
+
+[build.environment]
+  NODE_VERSION = "20"

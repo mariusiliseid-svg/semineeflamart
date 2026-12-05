@@ -4797,7 +4797,11 @@ async function cuDelete(c){
 }
 /* ================= NOUTĂȚI pe bokar.ro: editor de articole =================
    noutati/{id}: titlu, slug, categorie, data, rezumat, text, coperta (id poză), poze [id], publicat, updatedAt
-   noutatiImg/{id}: d (JPEG data URL, ~1600 px), w, h — pozele, citite public de site. */
+   noutatiImg/{id}: d (JPEG data URL, ~1600 px), w, h — pozele, citite public de site.
+   La publicare / modificare / ștergere pornește republicarea bokar.ro (build hook Netlify), care generează
+   pagina statică a articolului (SEO, previzualizare la distribuire) și actualizează sitemap-ul. */
+const NV_BUILD_HOOK = '';   // URL-ul build hook din Netlify → bokar-romania → Build hooks
+function nvRebuild(motiv){ if(!NV_BUILD_HOOK) return; try{ fetch(NV_BUILD_HOOK + '?trigger_title=' + encodeURIComponent('Portal: ' + motiv), { method:'POST', mode:'no-cors' }); }catch(e){} }
 const NV_CAT = { eveniment:'Evenimente', proiect:'Proiecte', academie:'Academie', media:'Media', noutate:'Noutăți' };
 const NV = { list:null, edit:null, busy:false };
 function nvSlug(s){ return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,80) || 'articol'; }
@@ -4868,14 +4872,16 @@ async function nvRenderEdit(root){
       let slug = a.slug || nvSlug(a.titlu); const alt = (NV.list||[]).filter(x => x.id!==a.id).map(x => x.slug);
       if(alt.includes(slug)){ let k = 2; while(alt.includes(`${slug}-${k}`)) k++; slug = `${slug}-${k}`; }
       const doc = { titlu:a.titlu, slug, categorie:a.categorie, data:a.data, rezumat:a.rezumat, text:a.text, coperta:a.coperta||'', poze:a.poze||[], publicat:!!pub, updatedAt:new Date().toISOString(), autor:(currentUser&&currentUser.email)||'' };
+      const eraPublicat = !!(NV.list||[]).find(x => x.id===a.id && x.publicat);
       if(a.id) await db.collection('noutati').doc(a.id).set(doc); else { const r = await db.collection('noutati').add(doc); a.id = r.id; }
+      if(pub || eraPublicat) nvRebuild((pub ? 'publicat ' : 'retras ') + slug);
       NV.edit = null; await nvLoad(); nvRender();
     }catch(e){ console.error(e); msg(''); alert('Nu am putut salva. Dacă e prima dată, verifică regulile Firestore pentru „noutati”.\n\n' + (e.message||e)); }
     finally{ NV.busy = false; } };
   document.getElementById('nvPub').onclick = () => save(true);
   document.getElementById('nvDraft').onclick = () => save(false);
   const del = document.getElementById('nvDel'); if(del) del.onclick = async () => { if(!confirm('Ștergi definitiv articolul? Pozele lui rămân în arhivă.')) return;
-    try{ await db.collection('noutati').doc(a.id).delete(); NV.edit = null; await nvLoad(); nvRender(); }catch(e){ alert('Nu am putut șterge.'); } };
+    try{ await db.collection('noutati').doc(a.id).delete(); nvRebuild('șters ' + (a.slug||a.id)); NV.edit = null; await nvLoad(); nvRender(); }catch(e){ alert('Nu am putut șterge.'); } };
 }
 
 /* ================= ASISTENT: urmărește datele portalului și propune ce e de făcut =================
