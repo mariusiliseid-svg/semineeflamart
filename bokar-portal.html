@@ -3068,12 +3068,12 @@ function pfData(){
     const dc = dealeriComenzi.find(c => (c.serii||[]).some(x => norm(x)===sr));
     let cp = null; custodii.forEach(c => (c.prods||[]).forEach(p => { if(norm(p.s)===sr && p.stare==='vandut') cp = { c, p }; }));
     if(vd){ folosite.add('vd'+vd.id); const v = (Number(vd.valoare)||0)/(Number(vd.cantitate)||1);
-      Object.assign(r, { canal: vd.comisionPartener ? 'Prin revânzător' : 'Direct', cui: vd.comisionPartener ? `${vd.client} · prin ${vd.comisionPartener}` : vd.client, vanz:v, com:v*(Number(vd.comisionPct)||0)/100, data:vd.data||r.data }); }
-    else if(dc){ folosite.add('dc'+dc.id); Object.assign(r, { canal:'Partener (revânzare)', cui:dc.dealer, vanz:(Number(dc.valoare)||0)/(Number(dc.cantitate)||1)/PF_TVA, data:r.data||dc.data }); }
+      Object.assign(r, { judet:vd.judet||'', partener:vd.comisionPartener||'', canal: vd.comisionPartener ? 'Prin revânzător' : 'Direct', cui: vd.comisionPartener ? `${vd.client} · prin ${vd.comisionPartener}` : vd.client, vanz:v, com:v*(Number(vd.comisionPct)||0)/100, data:vd.data||r.data }); }
+    else if(dc){ folosite.add('dc'+dc.id); Object.assign(r, { judet:dc.judet||'', partener:dc.dealer||'', canal:'Partener (revânzare)', cui:dc.dealer, vanz:(Number(dc.valoare)||0)/(Number(dc.cantitate)||1)/PF_TVA, data:r.data||dc.data }); }
     else if(cp){ const pr = (Number(cp.p.p)||0) * (1 - (Number(cp.c.disc)||0)/100);
-      Object.assign(r, { canal:'Custodie', cui:(cp.c.dz&&cp.c.dz.firma)||'', vanz: cp.c.moneda==='RON' ? pr/((CACHE.marjeData&&CACHE.marjeData.inputs&&CACHE.marjeData.inputs.curs)||5) : pr, data:cp.p.dataStare||r.data }); }
+      Object.assign(r, { adresa:(cp.c.dz&&(cp.c.dz.show||cp.c.dz.sediu))||'', partener:(cp.c.dz&&cp.c.dz.firma)||'', canal:'Custodie', cui:(cp.c.dz&&cp.c.dz.firma)||'', vanz: cp.c.moneda==='RON' ? pr/((CACHE.marjeData&&CACHE.marjeData.inputs&&CACHE.marjeData.inputs.curs)||5) : pr, data:cp.p.dataStare||r.data }); }
     else { const rrp = (RRP_FOCAR[u.model]||{})[u.varianta] || 0;
-      Object.assign(r, { canal:'Fără document', cui:u.partener||'garanție înregistrată', vanz: rrp/PF_TVA*(1-DISCOUNT_DEALER), estimat:true }); }
+      Object.assign(r, { partener:u.partener||'', canal:'Fără document', cui:u.partener||'garanție înregistrată', vanz: rrp/PF_TVA*(1-DISCOUNT_DEALER), estimat:true }); }
     r.profit = r.vanz - r.com - r.cost; rows.push(r);
   });
   // vânzări fără serie: cost = media costurilor reale ale modelului
@@ -3082,11 +3082,11 @@ function pfData(){
     const lc = typeof landedCostFor==='function' ? landedCostFor(model, v, CACHE.marjeData) : null; return lc ? lc.landedCost : null; };
   vanzariDirecte.filter(v => !folosite.has('vd'+v.id) && !(v.serie && unitati.some(u => norm(u.serie)===norm(v.serie) && u.status==='vandut'))).forEach(v => {
     const q = Number(v.cantitate)||1, c = avgCost(v.model, v.varianta), vanz = Number(v.valoare)||0, com = vanz*(Number(v.comisionPct)||0)/100;
-    rows.push({ data:v.data||'', serie:'', model:`${v.model} ${v.varianta||''}`.trim()+(q>1?` × ${q}`:''), canal: v.comisionPartener ? 'Prin revânzător' : 'Direct', cui:v.client,
+    rows.push({ q, model1:`${v.model} ${v.varianta||''}`.trim(), judet:v.judet||'', partener:v.comisionPartener||'', data:v.data||'', serie:'', model:`${v.model} ${v.varianta||''}`.trim()+(q>1?` × ${q}`:''), canal: v.comisionPartener ? 'Prin revânzător' : 'Direct', cui:v.client,
       vanz, com, cost: c!=null ? c*q : null, profit: c!=null ? vanz-com-c*q : null, estimat:true, faraSerie:true }); });
   dealeriComenzi.filter(c => !folosite.has('dc'+c.id) && !(c.serii||[]).length).forEach(c => {
     const q = Number(c.cantitate)||1, cs = avgCost(c.model, c.varianta), vanz = (Number(c.valoare)||0)/PF_TVA;
-    rows.push({ data:c.data||'', serie:'', model:`${c.model} ${c.varianta||''}`.trim()+(q>1?` × ${q}`:''), canal:'Partener (revânzare)', cui:c.dealer,
+    rows.push({ q, model1:`${c.model} ${c.varianta||''}`.trim(), judet:c.judet||'', partener:c.dealer||'', data:c.data||'', serie:'', model:`${c.model} ${c.varianta||''}`.trim()+(q>1?` × ${q}`:''), canal:'Partener (revânzare)', cui:c.dealer,
       vanz, com:0, cost: cs!=null ? cs*q : null, profit: cs!=null ? vanz-cs*q : null, estimat:true, faraSerie:true }); });
   return rows.sort((a,b) => String(b.data).localeCompare(String(a.data)));
 }
@@ -3114,6 +3114,7 @@ function renderProfituri(){
     ${rows.length ? '' : '<div class="card"><div class="empty">Nicio vânzare în perioada aleasă. Profitul apare când o serie iese din stoc (vânzare directă, comandă dealer cu serii, custodie sau garanție) sau când înregistrezi o vânzare.</div></div>'}
     ${Object.keys(perCanal).length ? `<div class="card"><h2>Profit pe canal</h2>
       ${Object.entries(perCanal).sort((a,b)=>b[1]-a[1]).map(([k,v]) => `<div class="bar-row"><div class="label">${cuEsc(k)}</div><div class="track"><div class="fill" style="width:${Math.abs(v)/maxC*100}%;${v<0?'background:var(--red)':''}"></div></div><div class="val">${eur(v)}</div></div>`).join('')}</div>` : ''}
+    <div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b>Registrul de montaje</b><div class="hint" style="margin:2px 0 0">Descarcă toate unitățile marcate vândute către parteneri, revânzători sau din custodie, pentru importul în Registrul de montaje.</div></div><button type="button" class="btn btn-secondary" id="pfExportRegistru">Exportă vânzările prin parteneri (CSV)</button></div>
     ${rows.length ? `<div class="card"><h2>Detaliu pe vânzare</h2>
       <div style="overflow-x:auto"><table><thead><tr><th>Data</th><th>Produs / serie</th><th>Canal</th><th>Client / partener</th><th class="r">Vânzare</th><th class="r">Comision</th><th class="r">Cost</th><th class="r">Profit</th></tr></thead><tbody>
       ${rows.map(r => `<tr><td>${r.data?fmtDate(String(r.data).slice(0,10)):'—'}</td><td><b>${cuEsc(r.model)}</b>${r.serie?`<br><span style="color:var(--stone);font-size:11.5px">${cuEsc(r.serie)}</span>`:''}</td>
@@ -3123,6 +3124,24 @@ function renderProfituri(){
       </tbody></table></div>
       <p style="font-size:11.5px;color:var(--stone);margin:10px 0 0">Costul = costul real al seriei la import + cota ei din transport, comisionar și vamă. Comenzile dealer sunt calculate din prețul de listă cu TVA, deci aici apar împărțite la 1,21. ${nEst?`„Estimat” (${nEst}): vânzare fără serie (cost mediu al modelului) sau serie vândută fără document (preț dealer cu 35% discount).`:''} ${nFara?`${nFara} fără cost cunoscut nu intră în total.`:''}</p></div>` : ''}`;
   el.querySelectorAll('#pfPer [data-per]').forEach(b => b.onclick = () => { PF.per = b.dataset.per; renderProfituri(); });
+  const pfx = document.getElementById('pfExportRegistru');
+  if(pfx) pfx.onclick = () => {
+    const prinPart = r => ['Partener (revânzare)','Custodie','Prin revânzător'].includes(r.canal) || (r.canal==='Fără document' && r.partener);
+    const conturi = CACHE.parteneriConturi || [];
+    const sediu = nume => { const c = conturi.find(x => String(x.nume||'').trim().toLowerCase()===String(nume||'').trim().toLowerCase()); return c && c.firmaDate ? (c.firmaDate.sediu || c.firmaDate.adresa || '') : ''; };
+    const q = v => '"' + String(v ?? '').replace(/"/g,'""') + '"';
+    const head = ['Data','Client','Telefon','Localitate','Județ','Mediu','Producător','Model','Sursă','Ocupație','Valoare focar (EUR)','Note','Serie','Adresă','Partener','Vândut','Cantitate'];
+    const out = pfData().filter(prinPart).sort((a,b)=>String(a.data).localeCompare(String(b.data))).map(r => {
+      const qn = Number(r.q)||1, d = String(r.data||'').slice(0,10);
+      return [d ? d.split('-').reverse().join('.') : '', r.partener || r.cui || '', '', '', r.judet||'', '', 'BOKAR', r.model1 || r.model, 'Partener / dealer', '',
+        r.vanz ? Math.round(r.vanz / qn) : '', [r.canal, r.estimat ? 'valoare estimată' : '', 'preț de vânzare către partener, fără TVA'].filter(Boolean).join(' · '),
+        r.serie||'', r.adresa || sediu(r.partener || r.cui), r.partener || r.cui || '', 'Prin partener', qn].map(q).join(';');
+    });
+    if(!out.length){ alert('Nu există unități marcate vândute către parteneri.'); return; }
+    const blob = new Blob(['\ufeff' + [head.map(q).join(';'), ...out].join('\n')], {type:'text/csv;charset=utf-8'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'vanzari-parteneri-bokar-' + cuToday() + '.csv';
+    document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  };
 }
 
 function renderDealeriTab(){
