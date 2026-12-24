@@ -631,7 +631,12 @@ function rowTotal(p){ return (Number(p.cantitate)||0) * (Number(p.pret)||0); }
 function activeProds(c){ return c.produse.filter(p=>!p.off); }
 function activeCats(){ return data.categorii.filter(c=>c.activ!==false && activeProds(c).length); }
 function grandTotal(){ return activeCats().reduce((s,c)=>s+activeProds(c).reduce((s2,p)=>s2+rowTotal(p),0),0); }
-function finalPrice(){ return grandTotal() - (Number(data.discount)||0); }
+// Vizita pentru măsurători: taxă pe zone (km dus din Bacău), cu TVA; dacă a fost plătită, se scade din lucrare
+const VIZITA = [[30,0],[80,250],[200,600],[400,1400],[Infinity,2200]];
+function vizZona(){ const km = Number((data.dep||{}).km)||0; return km>0 ? VIZITA.find(x=>km<=x[0])[1] : 0; }
+function vizSum(){ return data.vizS!=='' && data.vizS!=null ? Math.max(0,Number(data.vizS)||0) : vizZona(); }
+function vizDed(){ return data.viz==='da' ? vizSum() : 0; }
+function finalPrice(){ return grandTotal() - (Number(data.discount)||0) - vizDed(); }
 function allProducts(){ return activeCats().flatMap(c=>activeProds(c)); }
 function manoperaTotal(){
   return activeCats().filter(c=>c.tip==="manopera").reduce((s,c)=>s+activeProds(c).reduce((s2,p)=>s2+rowTotal(p),0),0);
@@ -695,9 +700,9 @@ function renderOfferSheet(){
   const sheet = document.getElementById('offerSheet'), pr = getPrestator(), tva = offerTva(), k = 1+tva;
   const mats = offerMatRows(), man = manCat(), mp = man && man.activ!==false ? activeProds(man) : [];
   const lab = mp.filter(p=>!p.dep), dep = mp.filter(p=>p.dep), d = data.dep || {}, r = data.dep ? depCalc(d) : null;
-  const disc = Number(data.discount)||0, fin = finalPrice(), v2 = !!data.v2 && lab.length>0;
+  const dis1 = Number(data.discount)||0, viz = vizDed(), disc = dis1+viz, fin = finalPrice(), v2 = !!data.v2 && lab.length>0;
   const gross2 = fin - manoperaTotal(), tot = Math.round(fin), net = Math.round(fin/k), tot2 = Math.round(gross2), net2 = Math.round(gross2/k);
-  const nD = Math.round(disc/k), nM = net2 + nD, nW = net - net2;
+  const nD = Math.round(disc/k), nDv = Math.round(viz/k), nM = net2 + nD, nW = net - net2;
   const mv = oSplit(mats.map(x=>x.v/k), nM), wv = oSplit(mp.map(p=>rowTotal(p)/k), nW);
   const val = p => wv[mp.indexOf(p)], loc = String(d.loc||'').trim();
   const row = (n,dd,v) => `<div class="o-r"><p><b>${esc(n)}</b>${dd?` <i>&nbsp;${esc(dd)}</i>`:''}</p><b class="v">${typeof v==='number'?oInt(v)+' lei':v}</b></div>`;
@@ -724,11 +729,12 @@ function renderOfferSheet(){
       <div class="o-r"><p><b>Montaj complet</b><br><i>Vă recomandăm montatori din zona dumneavoastră și alegeți cu cine lucrați. Stabiliți direct prețul, programarea și garanția. Flamart nu adaugă nimic.</i></p><b class="v">discutați direct cu el</b></div>
       <div class="o-r"><p><b>Deplasare</b><br><i>Fiind din zonă, deplasarea poate costa mai puțin sau deloc.</i></p><b class="v">discutați direct cu el</b></div></div>`:''}
     <table class="o-tot"><tr><th></th><th>${v2?'Varianta 1<br>':''}${mp.length?'Materiale și montaj':'Materiale'}</th>${v2?'<th>Varianta 2<br>Materiale, fără montaj</th>':''}</tr>
-      ${disc?tr('Discount*','−'+oInt(nD)+' lei','−'+oInt(nD)+' lei'):''}
+      ${dis1?tr('Discount*','−'+oInt(nD-nDv)+' lei','−'+oInt(nD-nDv)+' lei'):''}
+      ${viz?tr('Vizita plătită, se scade','−'+oInt(nDv)+' lei','−'+oInt(nDv)+' lei'):''}
       ${tva?tr('Fără TVA',oInt(net)+' lei',oInt(net2)+' lei')+tr('TVA '+Math.round(tva*100)+'%',oInt(tot-net)+' lei',oInt(tot2-net2)+' lei'):''}
       ${tr(tva?'Total cu TVA':'Total',oInt(tot)+' lei',oInt(tot2)+' lei','z')}
       ${v2?tr('','montaj și deplasare incluse','plus montajul, plătit direct colaboratorului','n'):''}</table>
-    ${disc&&data.discountNota?`<p class="o-f">${esc(data.discountNota)}</p>`:''}${foot}</div>`;
+    ${dis1&&data.discountNota?`<p class="o-f">${esc(data.discountNota)}</p>`:''}${foot}</div>`;
   const pics = activeCats().filter(c=>c.tip==='focar').flatMap(activeProds).filter(p=>p.img&&p.showImg);
   const extra = (pics.length||data.certificatSpartherm)?`<div class="o-i">${pics.map(p=>`<img src="${p.img}" alt="">`).join('')}${data.certificatSpartherm?`<img src="${SPARTHERM_URI}" alt="Spartherm Montator Certificat" style="height:auto;width:34mm">`:''}</div>`:'';
   const t2 = tva?' Sume fără TVA.':'';
@@ -737,6 +743,8 @@ function renderOfferSheet(){
     ${dep.map(p=>`<tr><td><b>${DN[p.dep]}</b><br><i>${p.dep==='t'?'combustibil, uzură, întreținere':p.dep==='c'?'pentru toată echipa':'pentru fiecare om'}</i></td><td>${p.dep==='t'?DEP.km+' lei pe km':p.dep==='c'?DEP.noapte+' lei pe noapte':DEP.masa+' lei pe zi'}</td><td>${how(p)}</td><td><b>${oInt(val(p))} lei</b></td></tr>`).join('')}</table>
     ${data.dep?`<p class="o-n"><b>Livrarea materialelor nu se plătește separat.</b> Ajung la dumneavoastră fără cost de transport în plus, fie că le aducem noi, fie că vin direct de la furnizor.</p>`:''}
     <h3>În funcție de distanță</h3><table class="o-tb" style="margin-top:2mm">${[['Până la '+DEP.inclus+' km de Bacău','deplasarea este inclusă'],[(DEP.inclus+1)+'–'+DEP.zilnic+' km','venim zilnic, plătiți doar transportul'],['Peste '+DEP.zilnic+' km','un singur drum dus-întors, cazare și masă'],['Peste '+DEP.departe+' km','la fel, plus o noapte de cazare pentru drum']].map(x=>`<tr><td><b>${x[0]}</b></td><td>${x[1]}</td></tr>`).join('')}</table>
+    ${data.viz==='nu'&&vizSum()>0?`<h3>Vizita pentru măsurători</h3><p>Pentru lucrarea dumneavoastră, vizita costă <b>${oInt(vizSum())} lei cu TVA</b>. <b>Dacă semnăm contractul, suma se scade integral din valoarea lucrării.</b></p>
+      <p class="o-f">Tarife pe zone, cu TVA: ${VIZITA.map((x,i)=>(i===0?'până la '+x[0]+' km':x[0]===Infinity?'peste '+VIZITA[i-1][0]+' km':(VIZITA[i-1][0]+1)+'–'+x[0]+' km')+' '+(x[1]?oInt(x[1])+' lei':'gratuit')).join(', ')}.</p>`:''}
     ${sc.length?`<h3>Puteți reduce costul deplasării</h3><p>Ce ne asigurați dumneavoastră, cazarea sau masa, scoatem din ofertă la valoarea calculată. Pentru cazare avem nevoie de o cameră cu câte un pat de om, căldură și duș, pe toată durata lucrării. Ne spuneți înainte de semnare și refacem totalul.</p>`:''}
     <p class="o-f">Sume în lei.${t2} Dacă lucrarea durează mai puțin sau mai mult, recalculăm înainte de semnare cu aceleași tarife.</p>${extra}</div>` : '';
   // pagina care explică prețul montajului
@@ -830,6 +838,7 @@ function renderContractSheet(){
         <div class="totals-box">
           <div class="t-row t-discount"><span>Subtotal</span><span>${fmtNum(grandTotal())} RON</span></div>
           <div class="t-row t-discount"><span>Reducere</span><span>${fmtNum(data.discount)} RON</span></div>
+          ${vizDed()?`<div class="t-row t-discount"><span>Vizita plătită, se scade</span><span>−${fmtNum(vizDed())} RON</span></div>`:''}
           <div class="t-row t-total"><span>Total</span><span>${fmtNum(finalPrice())} RON</span></div>
         </div>
       </div>
@@ -1014,7 +1023,7 @@ function ron(n){ return fmtNum(n) + ' RON'; }
 
 function setBound(key, v){
   const [t,id,f] = key.split('|');
-  if(t==='d'){ data[f] = v; try{ if(f==='d3v') localStorage.setItem(D3V_KEY, v); else if(f==='d3' && v && !data.d3v) data.d3v = localStorage.getItem(D3V_KEY)||''; }catch(e){} }
+  if(t==='d'){ data[f] = v; try{ if(f==='d3v') localStorage.setItem(D3V_KEY, v); else if(f==='d3' && v && !data.d3v) data.d3v = localStorage.getItem(D3V_KEY)||500; }catch(e){} }
   else if(t==='c') data.contract[f] = v;
   else if(t==='cat'){ const c = catByTip(id); if(c) c[f] = v; }
   else if(t==='p'){
@@ -1129,6 +1138,8 @@ function refresh(){
     tMat: ron(sumCat(matCat())), tMan: ron(sumCat(manCat())), tAer: (()=>{ const p = quick && aerRow(); return p ? ron(rowTotal(p)) : ''; })()
   };
   Object.keys(live).forEach(k=>{ const e=document.getElementById(k); if(e) e.textContent = live[k]; });
+  const tv = document.getElementById('tViz');
+  if(tv) tv.textContent = Number((data.dep||{}).km)>0 || data.vizS ? (data.viz==='da'?'Se scad din total: ':'Vizita costă: ')+ron(vizSum())+(data.viz==='da'?'':', scăzuți din lucrare dacă semnează.') : 'Scrie întâi localitatea, taxa se pune după zonă.';
   const tg = document.getElementById('tGr');
   if(tg){ const r = activeProds(matCat()).filter(p=>p.gr), fl = k => r.filter(p=>p.gr===k).reduce((x,p)=>x+p.flux*(Number(p.cantitate)||0),0);
     const mare = Number(data.gr.lat) > GRILE_LAT[grFam()][GRILE_LAT[grFam()].length-1][0];
@@ -1174,6 +1185,11 @@ function bindActions(root){
         const [,p] = prodById(x); p.autoOn = (p.autoOn===false); renderStep();
       } else if(a==='pick'){
         const [id,idx] = x.split('~'); pickCatalog(id, +idx);
+      } else if(a==='qviz'){ data.viz = x; renderStep();
+      } else if(a==='vizmsg'){
+        if(!(vizSum()>0)){ toast('În zona asta vizita e gratuită sau lipsește localitatea.'); return; }
+        const t = vizMsg(), cp = ()=>{ if(navigator.clipboard) navigator.clipboard.writeText(t).then(()=>toast('Mesaj copiat ✓'),()=>prompt('Copiază mesajul:',t)); else prompt('Copiază mesajul:',t); };
+        if(navigator.share) navigator.share({text:t}).catch(e=>{ if(!e || e.name!=='AbortError') cp(); }); else cp();
       } else if(a==='qcasa'){ data.casa = x; renderStep();
       } else if(a==='qplac'){ setPlac(x); renderStep();
       } else if(a==='qgeam'){ setGrile({forma:x}); renderStep();
@@ -1538,6 +1554,16 @@ function casaHtml(){
   return `<div class="w-f"><label>Casa clientului</label><div class="w-modes">${[['noua','În construcție'],['gata','Locuință finalizată']].map(([k,t])=>`<button class="w-btn ${data.casa===k?'w-btn-main':'w-btn-ghost'}" data-act="qcasa|${k}">${t}</button>`).join(' ')}</div></div>
   <div class="w-note">Locuință finalizată: montajul crește cu ${Math.round(SUPL_GATA.cos.pr*100)}% la coș și cu ${Math.round(SUPL_GATA.sem.pr*100)}% la șemineu, iar oferta explică de ce.</div>`;
 }
+function vizMsg(){
+  const loc = String((data.dep||{}).loc||'').trim(), v = vizSum();
+  return `Bună ziua! Pentru o ofertă exactă venim la dumneavoastră pentru măsurători și discuții. Vizita${loc?' la '+loc:''} costă ${oInt(v)} lei, cu TVA inclus. Dacă mergem mai departe cu lucrarea, suma se scade integral din valoarea ei. Vă confirm programarea după plată. Marius Ilisei, Flamart`;
+}
+function vizHtml(){
+  const v = data.viz||'0';
+  return `<h3 class="w-h3">Vizita pentru măsurători</h3><div class="w-modes">${[['nu','De făcut'],['da','Plătită, se scade'],['0','Fără']].map(([k,t])=>`<button class="w-btn ${v===k?'w-btn-main':'w-btn-ghost'}" data-act="qviz|${k}">${t}</button>`).join(' ')}</div>
+  ${v!=='0'?`<div class="w-f"><label>Suma, cu TVA (gol = după zonă)</label><input type="number" inputmode="decimal" data-b="d||vizS" value="${esc(data.vizS==null?'':data.vizS)}"></div><div class="w-note" id="tViz"></div>`:''}
+  ${v==='nu'?`<button class="w-btn w-btn-ghost" data-act="vizmsg">Trimite mesajul despre vizită</button>`:''}`;
+}
 function lucrSel(){ const c = quickCos(); return c==='0' ? [] : LUCRARI.filter(l=>(data.lucr||[]).includes(l.k) && (c==='c' || !l.cer)); }
 function setLucr(k, on){
   const l = new Set(data.lucr||[]);
@@ -1569,7 +1595,7 @@ function placHtml(){
   <div class="w-f"><label>Preț ancadrament, cu TVA (RON)</label><input type="number" inputmode="decimal" data-b="p|${p.id}|pret" value="${esc(p.pret||'')}"></div>` : ''}`;
 }
 function openQuick(){
-  openDoc(blankData(), 0); depState(); quick = true; data.quick = true; data.v2 = true; data.casa = ''; setQuickCos('0'); setAer('direct'); setConsum(); setGrile(); renderStep();
+  openDoc(blankData(), 0); depState(); quick = true; data.quick = true; data.v2 = true; data.casa = ''; data.viz = 'nu'; setQuickCos('0'); setAer('direct'); setConsum(); setGrile(); renderStep();
 }
 function sRapid(){
   const fo = catByTip('focar').produse[0], co = catByTip('cos-de-fum').produse[0], pl = platesRow(), k = quickCos(), ar = aerRow(), aerT = ar && !ar.off ? ar.aer : '0';
@@ -1600,6 +1626,7 @@ function sRapid(){
   <div class="w-sub">Total materiale: <b id="tMat"></b></div>
   ${depHtml()}
   <div class="w-sub">Total manoperă și deplasare: <b id="tMan"></b></div>
+  ${vizHtml()}
   <label class="w-switch"><input type="checkbox" data-b="d||d3" data-re="1" ${data.d3?'checked':''}><span></span> Proiect 3D, cadou pentru client</label>
   ${data.d3?`<div class="w-f"><label>Valoarea proiectului 3D (lei), doar afișată, nu se plătește</label><input type="number" inputmode="decimal" data-b="d||d3v" value="${esc(data.d3v||'')}"></div>`:''}
   <label class="w-switch"><input type="checkbox" data-b="d||v2" ${data.v2?'checked':''}><span></span> Arată și varianta cu un colaborator Flamart</label>`;
@@ -2084,8 +2111,8 @@ async function sbCreate(){
   const payload = {
     client: { nume: data.clientNume, adresa: data.clientAdresa, cif: sb.cif, localitate: sb.localitate, judet: sb.judet, email: sb.email },
     linii,
-    discount: sb.tip==='rest' ? 0 : (Number(data.discount)||0),
-    discountNume: 'Discount',
+    discount: sb.tip==='rest' ? 0 : (Number(data.discount)||0) + vizDed(),
+    discountNume: vizDed() ? (Number(data.discount)>0 ? 'Discount și vizită plătită' : 'Vizită plătită, se scade') : 'Discount',
     scadenta: sb.tip==='avans' ? scad.toISOString().slice(0,10) : '',
     mentiuni: `${SB_TIPURI[sb.tip].t} conform contractului nr. ${data.numar||'—'} din ${fmtDate(data.data)}`
   };
