@@ -1300,14 +1300,14 @@ function setQuickCos(x){
 }
 // Pachete de plăci de silicat, după mărimea șemineului
 const PACHETE = { M:25, L:30, XL:45 };
-// Priză de aer, prețuri cu TVA: directă = preț fix; canalizată = piese speciale + preț pe metru
+// Priză de aer, prețuri cu TVA: scurtă = preț fix; canalizată = piese speciale + preț pe metru
 const AER = { directa:100, canalFix:250, canalMetru:45 };
 function setPlaci(n){ const p = platesRow(); if(p){ p.cantitate = Math.max(0, Number(n)||0); p.off = !(p.cantitate>0); } }
 function aerRow(){ return matCat().produse.find(p=>p.aer || /Admisie aer/i.test(p.denumire)); }
 function setAer(tip, m){
   let p = aerRow(); if(!p){ p = newProd(); matCat().produse.push(p); }
   p.aer = tip; p.cantitate = 1; p.um = 'Buc'; p.off = tip==='0';
-  if(tip==='direct'){ p.denumire = 'Priză de aer directă, prin perete'; p.pret = AER.directa; }
+  if(tip==='direct'){ p.denumire = 'Priză de aer scurtă, prin perete'; p.pret = AER.directa; }
   if(tip==='dist'){
     if(m!==undefined) p.aerM = m; else if(!p.aerM) p.aerM = 5;
     const n = Math.max(0, Number(p.aerM)||0);
@@ -1335,7 +1335,7 @@ function sRapid(){
   <h3 class="w-h3">Materiale de montaj</h3>
   <div class="w-f"><label>Mărimea șemineului</label><div class="w-modes">${Object.keys(PACHETE).map(n=>`<button class="w-btn ${pl&&!pl.off&&Number(pl.cantitate)===PACHETE[n]?'w-btn-main':'w-btn-ghost'}" data-act="qpac|${n}">${n} · ${PACHETE[n]} plăci</button>`).join(' ')}</div></div>
   <div class="w-f"><label>Sau alt număr de plăci</label><input type="number" inputmode="numeric" data-b="q||placi" value="${esc(pl && !pl.off ? pl.cantitate : '')}"></div>
-  <div class="w-f"><label>Priză de aer</label><div class="w-modes">${[['direct','Directă'],['dist','Canalizată'],['0','Fără']].map(([v,t])=>`<button class="w-btn ${aerT===v?'w-btn-main':'w-btn-ghost'}" data-act="qaer|${v}">${t}</button>`).join(' ')}</div></div>
+  <div class="w-f"><label>Priză de aer</label><div class="w-modes">${[['direct','Scurtă'],['dist','Canalizată'],['0','Fără']].map(([v,t])=>`<button class="w-btn ${aerT===v?'w-btn-main':'w-btn-ghost'}" data-act="qaer|${v}">${t}</button>`).join(' ')}</div></div>
   ${aerT==='dist' ? `<div class="w-f"><label>Câți metri are traseul?</label><input type="number" inputmode="decimal" data-b="q||aerM" value="${esc(ar.aerM)}"></div>` : ''}
   ${aerT!=='0' ? `<div class="w-note">Priza de aer: <b id="tAer"></b></div>` : ''}
   <div class="w-note">Adezivul, Silcaconul și Silcadurul se calculează singure. Total materiale: <b id="tMat"></b></div>
