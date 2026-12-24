@@ -675,6 +675,7 @@ function renderOfferSheet(){
       <tbody>${rowsHtml}</tbody>
     </table>
     ${data.dep && Number(data.dep.km)>0 ? `<div style="font-size:11px;margin:0 0 3mm;"><b>Livrarea materialelor este inclusă.</b> Focarul, coșul și celelalte materiale ajung la dumneavoastră fără cost de transport în plus.</div>` : ""}
+    ${allProducts().some(p=>p.gr) ? `<div style="font-size:11px;margin:0 0 3mm;"><b>Grilele de aer cald sunt dimensionate pentru șemineul dumneavoastră,</b> după forma geamului și mărimea construcției.</div>` : ""}
 
     <div class="totals-row">
       <div class="totals-box">
@@ -960,6 +961,7 @@ function setBound(key, v){
   }
   else if(t==='pay'){ const pl = data.contract.plati.find(x=>x.id===id); if(pl) pl[f] = v; }
   else if(t==='sb'){ sbState()[f] = v; }
+  else if(t==='g') setGrile({[f]:v, man:true});
   else if(t==='q'){ if(id===''&&f==='placi') setPlaci(v); if(f==='aerM') setAer('dist', v); }
   else if(t==='dep'){ const d = depState(); d[f] = v; if(f==='loc'||f==='km') d.gasit = ''; }
 }
@@ -1038,8 +1040,8 @@ function applyAuto(){
   const plates = mc.produse.filter(p=>!p.off && /Plăci\s+Silicat/i.test(p.denumire)).reduce((s,p)=>s+(Number(p.cantitate)||0),0);
   const sets = Math.ceil(plates/10);
   mc.produse.forEach(p=>{
-    if(!p.per10 || p.autoOn===false) return;
-    p.cantitate = sets * p.per10; p.off = sets===0;
+    if(!(p.per10 || p.rap) || p.autoOn===false) return;
+    p.cantitate = p.rap ? Math.round(Math.ceil(plates*p.rap/p.pas - 1e-9)*p.pas*100)/100 : sets * p.per10; p.off = sets===0;
     const i = document.querySelector('[data-b="p|'+p.id+'|cantitate"]'); if(i && document.activeElement!==i) i.value = p.cantitate;
     const ck = document.querySelector('[data-b="p|'+p.id+'|off"]'); if(ck) ck.checked = !p.off;
   });
@@ -1054,6 +1056,11 @@ function refresh(){
     tMat: ron(sumCat(matCat())), tMan: ron(sumCat(manCat())), tAer: (()=>{ const p = quick && aerRow(); return p ? ron(rowTotal(p)) : ''; })()
   };
   Object.keys(live).forEach(k=>{ const e=document.getElementById(k); if(e) e.textContent = live[k]; });
+  const tg = document.getElementById('tGr');
+  if(tg){ const r = activeProds(matCat()).filter(p=>p.gr), fl = k => r.filter(p=>p.gr===k).reduce((x,p)=>x+p.flux*(Number(p.cantitate)||0),0);
+    tg.innerHTML = 'Grile: <b>'+ron(r.reduce((x,p)=>x+rowTotal(p),0))+'</b>. Trecere de aer: sus '+fmtNum(fl('sus'))+' cm², jos '+fmtNum(fl('jos'))+' cm². '+(fl('sus') >= fl('jos')*GR_IESIRE ? 'Sus e mai mare cu '+Math.round((fl('sus')/(fl('jos')||1)-1)*100)+'%, bine.' : '<b>⚠ Sus trebuie să fie cu cel puțin 30% mai mare decât jos.</b>')+' Compară cu fișa focarului.'; }
+  const pac = document.getElementById('tPac');
+  if(pac){ const r = pachetRows(); pac.innerHTML = r.length ? '<b>În pachet:</b>'+r.map(p=>`<div>${esc(p.denumire)}: ${fmtNum(p.cantitate)} ${esc(p.um)}</div>`).join('')+'<div><b>Prețul pachetului: '+ron(r.reduce((x,p)=>x+rowTotal(p),0))+'</b></div>' : 'Alege mărimea și restul se calculează singur.'; }
   document.querySelectorAll('[data-autosum]').forEach(e=>{
     const v = e.dataset.autosum==='avans' ? avansSum() : restSum(); e.value = fmtNum(v) + ' RON (automat)';
   });
@@ -1093,6 +1100,7 @@ function bindActions(root){
         const [,p] = prodById(x); p.autoOn = (p.autoOn===false); renderStep();
       } else if(a==='pick'){
         const [id,idx] = x.split('~'); pickCatalog(id, +idx);
+      } else if(a==='qgeam'){ setGrile({forma:x}); renderStep();
       } else if(a==='qpac'){ setPlaci(PACHETE[x]); renderStep();
       } else if(a==='qaer'){ setAer(x); renderStep();
       } else if(a==='qcos'){ setQuickCos(x); renderStep();
@@ -1302,7 +1310,55 @@ function setQuickCos(x){
 const PACHETE = { M:25, L:30, XL:45 };
 // Priză de aer, prețuri cu TVA: scurtă = preț fix; canalizată = piese speciale + preț pe metru
 const AER = { directa:100, canalFix:250, canalMetru:45 };
-function setPlaci(n){ const p = platesRow(); if(p){ p.cantitate = Math.max(0, Number(n)||0); p.off = !(p.cantitate>0); } }
+// Grile Luft Urban h 90 mm, din lista bokar.ro: [dimensiune, cm² flux, EUR fără TVA]. În lei cu TVA = EUR × 5,35 × 1,21
+const GRILE = {
+  lin:[['90×400',266,26],['90×600',406,29],['90×700',476,30],['90×800',546,32],['90×1000',686,36]],
+  colt:[['90×600×400',686,54],['90×650×450',756,59],['90×700×400',756,70],['90×750×450',826,70],['90×800×400',826,75],['90×850×450',896,75]]
+};
+const GRILE_STD = { // sus mai lungi, jos mai scurtă
+  lin:{ M:['90×700','90×600'], L:['90×800','90×700'], XL:['90×1000','90×800'] },
+  colt:{ M:['90×650×450','90×600×400'], L:['90×750×450','90×650×450'], XL:['90×850×450','90×750×450'] }
+};
+const GRILE_BUC = { sus:2, jos:1 };
+const GR_IESIRE = 1.3; // aerul cald se dilată: ieșirea (sus) cu minimum 30% peste intrare (jos)
+function grFam(){ return data.gr && data.gr.forma==='colt' ? 'colt' : 'lin'; }
+function setGrile(ch){
+  const g = data.gr = Object.assign(data.gr || {forma:'', sus:'', jos:'', man:false}, ch||{});
+  if(ch && ch.forma) g.man = false;
+  const c = matCat(); c.produse = c.produse.filter(p=>!/^Set Grile luft/i.test(p.denumire));
+  if(!g.forma) return;
+  const fam = grFam(), n = Number((platesRow()||{}).cantitate)||0;
+  if(!g.man){ const st = GRILE_STD[fam][n>37?'XL':n>27?'L':'M']; g.sus = st[0]; g.jos = st[1]; }
+  ['sus','jos'].forEach(k=>{
+    let p = c.produse.find(x=>x.gr===k); if(!p){ p = newProd(); p.gr = k; p.cantitate = GRILE_BUC[k]; c.produse.push(p); }
+    const r = GRILE[fam].find(x=>x[0]===g[k]);
+    p.denumire = `Grilă aer cald ${fam==='colt'?'pe colț':'liniară'}, ${k}, ${r[0]} mm`; p.pret = Math.round(r[2]*5.35*1.21); p.flux = r[1];
+  });
+}
+function grHtml(){
+  const g = data.gr || {}, fam = grFam();
+  const sel = k => `<div class="w-f"><label>${k==='sus'?'Sus, 2 bucăți':'Jos, 1 bucată'}</label><select data-b="g||${k}" data-re="1">${GRILE[fam].map(r=>`<option ${r[0]===g[k]?'selected':''}>${r[0]}</option>`).join('')}</select></div>`;
+  return `<div class="w-f"><label>Geamul focarului</label><div class="w-modes">${[['drept','Drept'],['colt','Pe colț'],['trei','Trei laturi']].map(([v,t])=>`<button class="w-btn ${g.forma===v?'w-btn-main':'w-btn-ghost'}" data-act="qgeam|${v}">${t}</button>`).join(' ')}</div></div>
+  ${g.forma ? `<div class="w-row">${sel('sus')}${sel('jos')}</div><div class="w-note" id="tGr"></div>` : ''}`;
+}
+
+// Consum proporțional cu plăcile: rap = cantitate pe placă, pas = rotunjire în sus
+const CONSUM = [
+  {re:/Plasă/i, rap:0.3, pas:0.5},
+  {re:/Impregnant/i, rap:0.08, pas:1},
+  {re:/Șuruburi/i, rap:1/25, pas:1, nou:['Șuruburi plăci (cutie 500 buc)', 'Cutie', 60]}
+];
+function setConsum(){
+  const c = matCat();
+  CONSUM.forEach(k=>{
+    let p = c.produse.find(x=>k.re.test(x.denumire));
+    if(!p && k.nou){ p = newProd(); p.denumire = k.nou[0]; p.um = k.nou[1]; p.pret = k.nou[2]; c.produse.push(p); }
+    if(p){ p.rap = k.rap; p.pas = k.pas; }
+  });
+}
+function pachetRows(){ return activeProds(matCat()).filter(p=>p.per10 || p.rap || p===platesRow()); }
+function setPlaci(n){ const p = platesRow(); if(p){ p.cantitate = Math.max(0, Number(n)||0); p.off = !(p.cantitate>0); } setGrile(); syncGrSel(); }
+function syncGrSel(){ ['sus','jos'].forEach(k=>{ const e = document.querySelector('[data-b="g||'+k+'"]'); if(e && data.gr) e.value = data.gr[k]; }); }
 function aerRow(){ return matCat().produse.find(p=>p.aer || /Admisie aer/i.test(p.denumire)); }
 function setAer(tip, m){
   let p = aerRow(); if(!p){ p = newProd(); matCat().produse.push(p); }
@@ -1316,7 +1372,7 @@ function setAer(tip, m){
   }
 }
 function openQuick(){
-  openDoc(blankData(), 0); depState(); quick = true; setQuickCos('0'); setAer('direct'); renderStep();
+  openDoc(blankData(), 0); depState(); quick = true; setQuickCos('0'); setAer('direct'); setConsum(); setGrile(); renderStep();
 }
 function sRapid(){
   const fo = catByTip('focar').produse[0], co = catByTip('cos-de-fum').produse[0], pl = platesRow(), k = quickCos(), ar = aerRow(), aerT = ar && !ar.off ? ar.aer : '0';
@@ -1338,7 +1394,9 @@ function sRapid(){
   <div class="w-f"><label>Priză de aer</label><div class="w-modes">${[['direct','Scurtă'],['dist','Canalizată'],['0','Fără']].map(([v,t])=>`<button class="w-btn ${aerT===v?'w-btn-main':'w-btn-ghost'}" data-act="qaer|${v}">${t}</button>`).join(' ')}</div></div>
   ${aerT==='dist' ? `<div class="w-f"><label>Câți metri are traseul?</label><input type="number" inputmode="decimal" data-b="q||aerM" value="${esc(ar.aerM)}"></div>` : ''}
   ${aerT!=='0' ? `<div class="w-note">Priza de aer: <b id="tAer"></b></div>` : ''}
-  <div class="w-note">Adezivul, Silcaconul și Silcadurul se calculează singure. Total materiale: <b id="tMat"></b></div>
+  ${grHtml()}
+  <div class="w-note" id="tPac"></div>
+  <div class="w-sub">Total materiale: <b id="tMat"></b></div>
   ${depHtml()}
   <div class="w-sub">Total manoperă și deplasare: <b id="tMan"></b></div>`;
 }
@@ -1347,6 +1405,7 @@ function quickMissing(){
   if(!(Number(catByTip('focar').produse[0].pret)>0)) m.push('focarul');
   if(quickCos()!=='0' && !(Number(catByTip('cos-de-fum').produse[0].pret)>0)) m.push('prețul coșului');
   const pl = platesRow(); if(!pl || pl.off || !(Number(pl.cantitate)>0)) m.push('mărimea șemineului');
+  if(!(data.gr && data.gr.forma)) m.push('forma geamului');
   const ar = aerRow(); if(ar && !ar.off && ar.aer==='dist' && !(Number(ar.aerM)>0)) m.push('metrii prizei de aer');
   if(!(Number(depState().km)>0)) m.push('kilometrii'); return m;
 }
@@ -1443,11 +1502,11 @@ function rowsHtml(c, key){
     <div class="w-line ${p.off?'off':''}">
       <label class="w-chk"><input type="checkbox" data-b="p|${p.id}|off" data-inv="1" data-re="1" ${p.off?'':'checked'}><span></span></label>
       <input class="l-name" data-b="p|${p.id}|denumire" value="${esc(p.denumire)}" placeholder="Denumire">
-      <input class="l-q" type="number" inputmode="decimal" data-b="p|${p.id}|cantitate" value="${esc(p.cantitate)}" aria-label="Cantitate" ${p.per10&&p.autoOn!==false?'disabled':''}>
+      <input class="l-q" type="number" inputmode="decimal" data-b="p|${p.id}|cantitate" value="${esc(p.cantitate)}" aria-label="Cantitate" ${(p.per10||p.rap)&&p.autoOn!==false?'disabled':''}>
       <input class="l-u" data-b="p|${p.id}|um" value="${esc(p.um)}" aria-label="UM">
       <input class="l-p" type="number" inputmode="decimal" data-b="p|${p.id}|pret" value="${esc(p.pret)}" aria-label="Preț">
       <button class="w-x" data-act="delrow|${p.id}" aria-label="Șterge">✕</button>
-      ${p.per10 ? `<button class="w-chip ${p.autoOn===false?'':'on'}" data-act="autotog|${p.id}">${p.autoOn===false?'Cantitate manuală':'Auto: '+p.per10+' la fiecare 10 plăci silicat (rotunjit în sus)'}</button>`:''}
+      ${p.per10||p.rap ? `<button class="w-chip ${p.autoOn===false?'':'on'}" data-act="autotog|${p.id}">${p.autoOn===false?'Cantitate manuală':(p.rap ? 'Auto: după numărul de plăci' : 'Auto: '+p.per10+' la fiecare 10 plăci silicat (rotunjit în sus)')}</button>`:''}
     </div>`).join('') + `<button class="w-add" data-act="addrow|${key}">+ Adaugă rând</button>`;
 }
 function sMat(){
