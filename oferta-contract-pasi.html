@@ -1101,6 +1101,7 @@ function bindActions(root){
         const [,p] = prodById(x); p.autoOn = (p.autoOn===false); renderStep();
       } else if(a==='pick'){
         const [id,idx] = x.split('~'); pickCatalog(id, +idx);
+      } else if(a==='qplac'){ setPlac(x); renderStep();
       } else if(a==='qgeam'){ setGrile({forma:x}); renderStep();
       } else if(a==='qpac'){ setPlaci(PACHETE[x]); renderStep();
       } else if(a==='qaer'){ setAer(x); renderStep();
@@ -1385,6 +1386,18 @@ function setAer(tip, m){
     p.pret = Math.round(AER.canalFix + AER.canalMetru*n);
   }
 }
+// Placare: rând separat; '' = neales încă, '0' = fără, 'da' = cu preț
+function placRow(){ return matCat().produse.find(p=>p.plac); }
+function setPlac(v){
+  data.placare = v; const c = matCat(); c.produse = c.produse.filter(p=>!p.plac || v==='da');
+  if(v==='da' && !placRow()){ const p = newProd(); p.plac = 1; p.denumire = 'Placare cu marmură, conform modelului indicat de dumneavoastră sau convenit împreună'; c.produse.push(p); }
+}
+function placHtml(){
+  const v = data.placare || '', p = placRow();
+  return `<div class="w-f"><label>Placare cu marmură</label><div class="w-modes">${[['da','Da'],['0','Fără']].map(([k,t])=>`<button class="w-btn ${v===k?'w-btn-main':'w-btn-ghost'}" data-act="qplac|${k}">${t}</button>`).join(' ')}</div></div>
+  ${p ? `<div class="w-f"><label>Ce apare în ofertă</label><input data-b="p|${p.id}|denumire" value="${esc(p.denumire)}"></div>
+  <div class="w-f"><label>Preț placare, cu TVA (RON)</label><input type="number" inputmode="decimal" data-b="p|${p.id}|pret" value="${esc(p.pret||'')}"></div>` : ''}`;
+}
 function openQuick(){
   openDoc(blankData(), 0); depState(); quick = true; setQuickCos('0'); setAer('direct'); setConsum(); setGrile(); renderStep();
 }
@@ -1409,6 +1422,7 @@ function sRapid(){
   ${aerT==='dist' ? `<div class="w-f"><label>Câți metri are traseul?</label><input type="number" inputmode="decimal" data-b="q||aerM" value="${esc(ar.aerM)}"></div>` : ''}
   ${aerT!=='0' ? `<div class="w-note">Priza de aer: <b id="tAer"></b></div>` : ''}
   ${grHtml()}
+  ${placHtml()}
   <div class="w-note" id="tPac"></div>
   <div class="w-sub">Total materiale: <b id="tMat"></b></div>
   ${depHtml()}
@@ -1422,6 +1436,7 @@ function quickMissing(){
   if(!(data.gr && data.gr.forma)) m.push('forma geamului');
   else if(!(Number(data.gr.lat)>0)) m.push('lățimea geamului');
   const ar = aerRow(); if(ar && !ar.off && ar.aer==='dist' && !(Number(ar.aerM)>0)) m.push('metrii prizei de aer');
+  if(!data.placare) m.push('placarea, da sau fără'); else if(placRow() && !(Number(placRow().pret)>0)) m.push('prețul placării');
   if(!(Number(depState().km)>0)) m.push('kilometrii'); return m;
 }
 
