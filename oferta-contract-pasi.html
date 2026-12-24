@@ -674,6 +674,7 @@ function renderOfferSheet(){
       <thead><tr><th>Componentă</th><th class="num">Cantitate</th><th class="num">UM</th><th class="num">Preț (RON)</th><th class="num">Preț total(RON)</th></tr></thead>
       <tbody>${rowsHtml}</tbody>
     </table>
+    ${data.dep && Number(data.dep.km)>0 ? `<div style="font-size:11px;margin:0 0 3mm;"><b>Livrarea materialelor este inclusă.</b> Focarul, coșul și celelalte materiale ajung la dumneavoastră fără cost de transport în plus.</div>` : ""}
 
     <div class="totals-row">
       <div class="totals-box">
@@ -929,7 +930,7 @@ function blankData(){
   d.categorii.forEach(c=>c.produse.forEach(p=>{ if(Number(p.cantitate)===0) p.off = true; }));
   return d;
 }
-function openDoc(d, st){ data = d; step = st||0; view='wizard'; render(); window.scrollTo(0,0); }
+function openDoc(d, st){ quick = false; data = d; depHits = []; depMsg = ''; depSeq++; step = st||0; view='wizard'; render(); window.scrollTo(0,0); }
 function newDoc(){ openDoc(blankData(), 0); }
 
 /* ---------- helpers de date ---------- */
@@ -959,6 +960,8 @@ function setBound(key, v){
   }
   else if(t==='pay'){ const pl = data.contract.plati.find(x=>x.id===id); if(pl) pl[f] = v; }
   else if(t==='sb'){ sbState()[f] = v; }
+  else if(t==='q'){ if(id===''&&f==='placi') setPlaci(v); if(f==='aerM') setAer('dist', v); }
+  else if(t==='dep'){ const d = depState(); d[f] = v; if(f==='loc'||f==='km') d.gasit = ''; }
 }
 function bindAll(root){
   root.querySelectorAll('[data-b]').forEach(i=>{
@@ -996,6 +999,11 @@ function render(){
   renderStep();
 }
 function go(n){
+  if(quick){
+    if(n<step){ quick = false; regUpsert(false); view='home'; render(); return; }
+    const m = quickMissing(); if(m.length){ toast('Mai lipsește: '+m.join(', ')+'.'); return; }
+    quick = false; step = STEPS.length-1; renderStep(); window.scrollTo(0,0); return;
+  }
   if(n > step && step===1 && !String(data.clientNume||'').trim()){
     toast('Introdu numele clientului ca să continui.'); const el=$('#wBody input'); if(el) el.focus(); return;
   }
@@ -1004,6 +1012,12 @@ function go(n){
   step = n; renderStep(); window.scrollTo(0,0);
 }
 function renderStep(){
+  if(quick){
+    $('#wStepNo').textContent = 'Un singur ecran'; $('#wStepTitle').textContent = 'Ofertă rapidă'; $('#wProg').innerHTML = '';
+    const b = $('#wBody'); b.innerHTML = sRapid(); bindAll(b); bindActions(b); bindSearch(b);
+    $('#wNext').style.display = ''; $('#wNext').textContent = 'Vezi oferta ›'; refresh(); return;
+  }
+  $('#wNext').textContent = 'Continuă ›';
   const s = STEPS[step];
   $('#wStepNo').textContent = `Pasul ${step+1} din ${STEPS.length}`;
   $('#wStepTitle').textContent = s.t;
@@ -1031,13 +1045,13 @@ function applyAuto(){
   });
 }
 function refresh(){
-  applyAuto();
+  applyAuto(); applyDep();
   const t = $('#wTotal'); if(t) t.textContent = ron(finalPrice());
   const live = {
     tTotal: ron(grandTotal()), tFinal: ron(finalPrice()),
     tAvans: ron(avansSum()), tRest: ron(restSum()),
     tFocar: ron(sumTip('focar')), tCos: ron(sumTip('cos-de-fum')),
-    tMat: ron(sumCat(matCat())), tMan: ron(sumCat(manCat()))
+    tMat: ron(sumCat(matCat())), tMan: ron(sumCat(manCat())), tAer: (()=>{ const p = quick && aerRow(); return p ? ron(rowTotal(p)) : ''; })()
   };
   Object.keys(live).forEach(k=>{ const e=document.getElementById(k); if(e) e.textContent = live[k]; });
   document.querySelectorAll('[data-autosum]').forEach(e=>{
@@ -1079,6 +1093,11 @@ function bindActions(root){
         const [,p] = prodById(x); p.autoOn = (p.autoOn===false); renderStep();
       } else if(a==='pick'){
         const [id,idx] = x.split('~'); pickCatalog(id, +idx);
+      } else if(a==='qpac'){ setPlaci(PACHETE[x]); renderStep();
+      } else if(a==='qaer'){ setAer(x); renderStep();
+      } else if(a==='qcos'){ setQuickCos(x); renderStep();
+      } else if(a==='depcauta'){ depSearch();
+      } else if(a==='depalege'){ depPick(+x);
       } else if(a==='addpay'){
         data.contract.plati.push(newPay()); renderStep();
       } else if(a==='delpay'){
@@ -1266,9 +1285,161 @@ function sCos(){
   <div class="w-sub">Total coș: <b id="tCos"></b></div>` : `<div class="w-help">Coșul de fum nu va apărea în ofertă.</div>`}`;
 }
 
+/* ---------- ofertă rapidă: un singur ecran ---------- */
+let quick = false;
+const COS_INOX_TXT = 'Sistem coș de fum inox, conform calculației separate';
+function platesRow(){ return matCat().produse.find(p=>/Plăci\s+Silicat/i.test(p.denumire)); }
+function manRow(re){ return manCat().produse.find(p=>!p.dep && re.test(p.denumire)); }
+function quickCos(){ const c = catByTip('cos-de-fum'); return c.activ===false ? '0' : c.produse[0].tipCos==='Inox' ? 'i' : 'c'; }
+function setQuickCos(x){
+  const c = catByTip('cos-de-fum'), p = c.produse[0], m = manRow(/coș/i);
+  if(x!==quickCos()){ p.cat = false; p.nota = ''; p.pret = 0; p.pmax = 0; p.chk = false; }
+  c.activ = x!=='0'; if(m) m.off = x==='0';
+  if(x==='i'){ p.tipCos = 'Inox'; p.cat = true; p.denumire = COS_INOX_TXT; }
+  if(x==='c'){ p.tipCos = 'Ceramic'; if(!p.cat) p.denumire = cosDenumire(p); }
+}
+// Pachete de plăci de silicat, după mărimea șemineului
+const PACHETE = { M:25, L:30, XL:45 };
+// Priză de aer, prețuri cu TVA: directă = preț fix; canalizată = piese speciale + preț pe metru
+const AER = { directa:100, canalFix:250, canalMetru:45 };
+function setPlaci(n){ const p = platesRow(); if(p){ p.cantitate = Math.max(0, Number(n)||0); p.off = !(p.cantitate>0); } }
+function aerRow(){ return matCat().produse.find(p=>p.aer || /Admisie aer/i.test(p.denumire)); }
+function setAer(tip, m){
+  let p = aerRow(); if(!p){ p = newProd(); matCat().produse.push(p); }
+  p.aer = tip; p.cantitate = 1; p.um = 'Buc'; p.off = tip==='0';
+  if(tip==='direct'){ p.denumire = 'Priză de aer directă, prin perete'; p.pret = AER.directa; }
+  if(tip==='dist'){
+    if(m!==undefined) p.aerM = m; else if(!p.aerM) p.aerM = 5;
+    const n = Math.max(0, Number(p.aerM)||0);
+    p.denumire = `Priză de aer canalizată, prin pardoseală, izolată, ${String(n).replace('.',',')} m`;
+    p.pret = Math.round(AER.canalFix + AER.canalMetru*n);
+  }
+}
+function openQuick(){
+  openDoc(blankData(), 0); depState(); quick = true; setQuickCos('0'); setAer('direct'); renderStep();
+}
+function sRapid(){
+  const fo = catByTip('focar').produse[0], co = catByTip('cos-de-fum').produse[0], pl = platesRow(), k = quickCos(), ar = aerRow(), aerT = ar && !ar.off ? ar.aer : '0';
+  const bt = (v,t)=>`<button class="w-btn ${k===v?'w-btn-main':'w-btn-ghost'}" data-act="qcos|${v}">${t}</button>`;
+  return `
+  <div class="w-f"><label>Nume client *</label><input data-b="d||clientNume" value="${esc(data.clientNume)}" autocomplete="off"></div>
+  <div class="w-f"><label>Telefon</label><input type="tel" data-b="d||clientContact" value="${esc(data.clientContact)}"></div>
+  <h3 class="w-h3">Focar</h3>
+  ${catalogBox('focar',fo)}
+  <div class="w-f"><label>Preț focar (RON)</label><input type="number" inputmode="decimal" data-b="p|${fo.id}|pret" value="${esc(fo.pret)}"></div>
+  <h3 class="w-h3">Coș de fum</h3>
+  <div class="w-modes">${bt('0','Fără')} ${bt('c','Ceramic')} ${bt('i','Inox')}</div>
+  ${k==='c' ? catalogBox('cos',co) : ''}
+  ${k!=='0' ? `<div class="w-f"><label>${k==='i'?'Totalul din calculația coșului, cu TVA (RON)':'Preț coș (RON)'}</label><input type="number" inputmode="decimal" data-b="p|${co.id}|pret" value="${esc(co.pret)}"></div>` : ''}
+  ${k==='i' ? `<div class="w-note">În ofertă apare un singur rând: „${COS_INOX_TXT}”.</div>` : ''}
+  <h3 class="w-h3">Materiale de montaj</h3>
+  <div class="w-f"><label>Mărimea șemineului</label><div class="w-modes">${Object.keys(PACHETE).map(n=>`<button class="w-btn ${pl&&!pl.off&&Number(pl.cantitate)===PACHETE[n]?'w-btn-main':'w-btn-ghost'}" data-act="qpac|${n}">${n} · ${PACHETE[n]} plăci</button>`).join(' ')}</div></div>
+  <div class="w-f"><label>Sau alt număr de plăci</label><input type="number" inputmode="numeric" data-b="q||placi" value="${esc(pl && !pl.off ? pl.cantitate : '')}"></div>
+  <div class="w-f"><label>Priză de aer</label><div class="w-modes">${[['direct','Directă'],['dist','Canalizată'],['0','Fără']].map(([v,t])=>`<button class="w-btn ${aerT===v?'w-btn-main':'w-btn-ghost'}" data-act="qaer|${v}">${t}</button>`).join(' ')}</div></div>
+  ${aerT==='dist' ? `<div class="w-f"><label>Câți metri are traseul?</label><input type="number" inputmode="decimal" data-b="q||aerM" value="${esc(ar.aerM)}"></div>` : ''}
+  ${aerT!=='0' ? `<div class="w-note">Priza de aer: <b id="tAer"></b></div>` : ''}
+  <div class="w-note">Adezivul, Silcaconul și Silcadurul se calculează singure. Total materiale: <b id="tMat"></b></div>
+  ${depHtml()}
+  <div class="w-sub">Total manoperă și deplasare: <b id="tMan"></b></div>`;
+}
+function quickMissing(){
+  const m = []; if(!String(data.clientNume||'').trim()) m.push('numele clientului');
+  if(!(Number(catByTip('focar').produse[0].pret)>0)) m.push('focarul');
+  if(quickCos()!=='0' && !(Number(catByTip('cos-de-fum').produse[0].pret)>0)) m.push('prețul coșului');
+  const pl = platesRow(); if(!pl || pl.off || !(Number(pl.cantitate)>0)) m.push('mărimea șemineului');
+  const ar = aerRow(); if(ar && !ar.off && ar.aer==='dist' && !(Number(ar.aerM)>0)) m.push('metrii prizei de aer');
+  if(!(Number(depState().km)>0)) m.push('kilometrii'); return m;
+}
+
+/* ---------- deplasare: km reali din localitate ---------- */
+// Tarife FĂRĂ TVA. Prețurile din aplicație sunt cu TVA inclus, deci pentru Flamart (plătitoare de TVA) se adaugă TVA aici.
+const DEP = { km:2, noapte:250, masa:75, tva:0.21, inclus:30, zilnic:80, departe:400, lat:46.5670, lon:26.9146 };
+let depHits = [], depMsg = '', depSeq = 0;
+function depState(){
+  if(!data.dep) data.dep = { loc:'', gasit:'', km:'', zile:4, oameni:2, cazareClient:false, masaClient:false };
+  return data.dep;
+}
+function depCalc(d){
+  const n = v => Math.max(0, Number(v)||0), km = n(d.km), zile = Math.max(1, Math.round(n(d.zile)||1)), om = Math.max(1, Math.round(n(d.oameni)||1));
+  if(!km || km<=DEP.inclus) return { kmTot:0, nopti:0, mese:0, txt: km ? 'Până la '+DEP.inclus+' km deplasarea este inclusă.' : '' };
+  if(km<=DEP.zilnic) return { kmTot:Math.round(km*2*zile), nopti:0, mese:0, txt:'Drum zilnic, fără cazare: '+zile+' drumuri dus-întors.' };
+  const nopti = km>DEP.departe ? zile : zile-1;
+  return { kmTot:Math.round(km*2), nopti: d.cazareClient?0:nopti, mese: d.masaClient?0:zile*om, txt:'Un drum dus-întors, '+nopti+' nopți, '+zile+' zile × '+om+' oameni.' };
+}
+function applyDep(){
+  const c = manCat(); if(!c || !data.dep) return;
+  const d = data.dep, r = depCalc(d), k = data.prestatorId==='flamart' ? 1+DEP.tva : 1;
+  const pret = v => Math.round(v*k*100)/100;
+  const loc = String(d.loc||'').trim();
+  const want = [
+    ['t', 'Transport dus-întors Bacău'+(loc?' – '+loc:''), r.kmTot, 'km', pret(DEP.km)],
+    ['c', 'Cazare echipă', r.nopti, 'nopți', pret(DEP.noapte)],
+    ['m', 'Masă echipă (zile × oameni)', r.mese, 'zile-om', pret(DEP.masa)]
+  ].filter(x=>x[2]>0);
+  const old = c.produse.filter(p=>p.dep);
+  c.produse = c.produse.filter(p=>!p.dep).concat(want.map(([dep,denumire,cantitate,um,pr])=>
+    Object.assign(old.find(p=>p.dep===dep) || {id:uid(), nota:'', dep}, {denumire, cantitate, um, pret:pr})));
+  const e = document.getElementById('depRez');
+  if(e) e.innerHTML = c.produse.filter(p=>p.dep).map(p=>`<div>${esc(p.denumire)}: ${p.cantitate} ${esc(p.um)} × ${fmtNum(p.pret)} = <b>${ron(rowTotal(p))}</b></div>`).join('') + (r.txt?`<div>${esc(r.txt)}</div>`:'');
+}
+async function depGet(u){
+  const a = new AbortController(), t = setTimeout(()=>a.abort(), 12000);
+  try{ const r = await fetch(u,{signal:a.signal}); if(!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(t); }
+}
+async function depSearch(){
+  const doc = data, d = depState(), q = String(d.loc||'').trim(), my = ++depSeq;
+  if(!q){ toast('Scrie localitatea.'); return; }
+  depHits = []; depMsg = 'Caut…'; d.gasit = ''; d.km = ''; renderStep();
+  try{
+    const r = await depGet('https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=ro&accept-language=ro&limit=6&q='+encodeURIComponent(q));
+    if(my!==depSeq || data!==doc) return;
+    const seen = {}; depHits = r.filter(x=>!seen[x.display_name] && (seen[x.display_name]=1));
+    depMsg = depHits.length ? 'Alege localitatea corectă:' : 'Nu am găsit localitatea. Adaugă județul sau scrie kilometrii de mână.';
+  }catch(e){ if(my!==depSeq || data!==doc) return; depMsg = 'Căutarea nu merge acum. Scrie kilometrii de mână.'; }
+  if((quick || STEPS[step].k==='mat') && view==='wizard') renderStep();
+  if(depHits.length===1) depPick(0);
+}
+async function depPick(i){
+  const h = depHits[i], doc = data, d = depState(), my = ++depSeq; if(!h) return;
+  const la = +h.lat, lo = +h.lon; let km, est = false;
+  try{
+    const r = await depGet(`https://router.project-osrm.org/route/v1/driving/${DEP.lon},${DEP.lat};${lo},${la}?overview=false`);
+    km = r.routes[0].distance/1000;
+  }catch(e){
+    const R=Math.PI/180, x=Math.sin((la-DEP.lat)*R/2)**2+Math.cos(la*R)*Math.cos(DEP.lat*R)*Math.sin((lo-DEP.lon)*R/2)**2;
+    km = 12742*Math.asin(Math.sqrt(x))*1.35; est = true;
+  }
+  if(my!==depSeq || data!==doc) return;
+  d.loc = String(h.name || h.display_name.split(',')[0]); d.gasit = h.display_name; d.km = Math.round(km);
+  depHits = []; depMsg = est ? 'Distanță ESTIMATĂ, serviciul de rute nu răspunde. Verifică pe hartă.' : '';
+  if((quick || STEPS[step].k==='mat') && view==='wizard') renderStep(); else refresh();
+}
+function depHtml(){
+  const d = data.dep || { loc:'', gasit:'', km:'', zile:4, oameni:2 };
+  return `
+  <h3 class="w-h3">Deplasare</h3>
+  <div class="w-block">
+    <div class="w-row">
+      <div class="w-f"><label>Localitatea lucrării</label><input id="depLoc" data-b="dep||loc" value="${esc(d.loc)}" placeholder="ex: Iași sau Valea Lupului, Iași" autocomplete="off"></div>
+      <div class="w-f"><label>&nbsp;</label><button class="w-btn w-btn-ghost" data-act="depcauta">Calculează km</button></div>
+    </div>
+    ${depMsg?`<div class="w-note">${esc(depMsg)}</div>`:''}
+    ${depHits.map((h,i)=>`<button class="w-add" data-act="depalege|${i}">${esc(h.display_name)}</button>`).join('')}
+    ${d.gasit?`<div class="w-note">${esc(d.gasit)} · © OpenStreetMap</div>`:''}
+    <div class="w-row">
+      <div class="w-f"><label>Km dus (din Bacău)</label><input type="number" inputmode="decimal" data-b="dep||km" value="${esc(d.km)}"></div>
+      <div class="w-f"><label>Zile de lucru</label><input type="number" inputmode="numeric" data-b="dep||zile" value="${esc(d.zile)}"></div>
+      <div class="w-f"><label>Oameni</label><input type="number" inputmode="numeric" data-b="dep||oameni" value="${esc(d.oameni)}"></div>
+    </div>
+    <label class="w-switch"><input type="checkbox" data-b="dep||cazareClient" ${d.cazareClient?'checked':''}><span></span> Clientul asigură cazarea</label>
+    <label class="w-switch"><input type="checkbox" data-b="dep||masaClient" ${d.masaClient?'checked':''}><span></span> Clientul asigură masa</label>
+    <div class="w-note" id="depRez"></div>
+  </div>`;
+}
+
 /* ---------- PASUL 5: materiale + manoperă ---------- */
 function rowsHtml(c, key){
-  return c.produse.map(p=>`
+  return c.produse.filter(p=>!p.dep).map(p=>`
     <div class="w-line ${p.off?'off':''}">
       <label class="w-chk"><input type="checkbox" data-b="p|${p.id}|off" data-inv="1" data-re="1" ${p.off?'':'checked'}><span></span></label>
       <input class="l-name" data-b="p|${p.id}|denumire" value="${esc(p.denumire)}" placeholder="Denumire">
@@ -1288,7 +1459,8 @@ function sMat(){
   <div class="w-sub">Total materiale: <b id="tMat"></b></div>
   <h3 class="w-h3">Manoperă</h3>
   ${rowsHtml(manCat(),'man')}
-  <div class="w-sub">Total manoperă: <b id="tMan"></b></div>`;
+  ${depHtml()}
+  <div class="w-sub">Total manoperă și deplasare: <b id="tMan"></b></div>`;
 }
 
 /* ---------- PASUL 6: preț + plăți ---------- */
@@ -1488,7 +1660,8 @@ function homeHtml(){
   return `
   <div class="w-top"><div class="w-top-sp"></div><div class="w-top-title">Oferte și contracte</div><div class="w-top-sp"></div></div>
   <div class="w-home">
-    <button class="w-btn w-btn-main w-big" id="hNew">+ Document nou</button>
+    <button class="w-btn w-btn-main w-big" id="hQuick">Ofertă rapidă</button>
+    <button class="w-btn w-btn-ghost w-big" id="hNew">+ Document nou, pas cu pas</button>
     <div class="w-sync" id="hSync"></div>
     <div class="w-list">
       ${list.length ? list.map(r=>`
@@ -1514,6 +1687,7 @@ function homeHtml(){
 }
 function bindHome(){
   $('#hNew').onclick = newDoc;
+  $('#hQuick').onclick = openQuick;
   document.querySelectorAll('.w-item').forEach(it=>{
     const id = it.dataset.id;
     it.querySelectorAll('button').forEach(b=>b.onclick=()=>{
