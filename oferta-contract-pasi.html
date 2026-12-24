@@ -961,7 +961,7 @@ function setBound(key, v){
   }
   else if(t==='pay'){ const pl = data.contract.plati.find(x=>x.id===id); if(pl) pl[f] = v; }
   else if(t==='sb'){ sbState()[f] = v; }
-  else if(t==='g') setGrile({[f]:v, man:true});
+  else if(t==='g'){ if(f==='lat'){ setGrile({lat:v}); syncGrSel(); } else setGrile({[f]:v, man:true}); }
   else if(t==='q'){ if(id===''&&f==='placi') setPlaci(v); if(f==='aerM') setAer('dist', v); }
   else if(t==='dep'){ const d = depState(); d[f] = v; if(f==='loc'||f==='km') d.gasit = ''; }
 }
@@ -1058,7 +1058,8 @@ function refresh(){
   Object.keys(live).forEach(k=>{ const e=document.getElementById(k); if(e) e.textContent = live[k]; });
   const tg = document.getElementById('tGr');
   if(tg){ const r = activeProds(matCat()).filter(p=>p.gr), fl = k => r.filter(p=>p.gr===k).reduce((x,p)=>x+p.flux*(Number(p.cantitate)||0),0);
-    tg.innerHTML = 'Grile: <b>'+ron(r.reduce((x,p)=>x+rowTotal(p),0))+'</b>. Trecere de aer: sus '+fmtNum(fl('sus'))+' cm², jos '+fmtNum(fl('jos'))+' cm². '+(fl('sus') >= fl('jos')*GR_IESIRE ? 'Sus e mai mare cu '+Math.round((fl('sus')/(fl('jos')||1)-1)*100)+'%, bine.' : '<b>⚠ Sus trebuie să fie cu cel puțin 30% mai mare decât jos.</b>')+' Compară cu fișa focarului.'; }
+    const mare = Number(data.gr.lat) > GRILE_LAT[grFam()][GRILE_LAT[grFam()].length-1][0];
+    tg.innerHTML = !r.length ? 'Scrie lățimea geamului și grilele se aleg singure.' : (mare ? '<b>⚠ Geam mai lat decât grilele standard, verifică dimensiunea.</b> ' : '')+'Grile: <b>'+ron(r.reduce((x,p)=>x+rowTotal(p),0))+'</b>. Trecere de aer: sus '+fmtNum(fl('sus'))+' cm², jos '+fmtNum(fl('jos'))+' cm². '+(fl('sus') >= fl('jos')*GR_IESIRE ? 'Sus e mai mare cu '+Math.round((fl('sus')/(fl('jos')||1)-1)*100)+'%, bine.' : '<b>⚠ Sus trebuie să fie cu cel puțin 30% mai mare decât jos.</b>')+' Compară cu fișa focarului.'; }
   const pac = document.getElementById('tPac');
   if(pac){ const r = pachetRows(); pac.innerHTML = r.length ? '<b>În pachet:</b>'+r.map(p=>`<div>${esc(p.denumire)}: ${fmtNum(p.cantitate)} ${esc(p.um)}</div>`).join('')+'<div><b>Prețul pachetului: '+ron(r.reduce((x,p)=>x+rowTotal(p),0))+'</b></div>' : 'Alege mărimea și restul se calculează singur.'; }
   document.querySelectorAll('[data-autosum]').forEach(e=>{
@@ -1193,6 +1194,7 @@ function pickCatalog(id, i){
   p.cat = true; p.chk = !!it.chk; p.eurRef = it.e&&it.src?it.e:0; p.denumire = it.n; p.pret = it.p; p.pmax = it.pmax||0; p.cantitate = p.cantitate||1;
   if(c.tip==='focar'){
     p.model = it.n; p.img = ''; p.showImg = false;
+    if(quick){ const gg = geamDinNume(it.n); setGrile(gg || {forma:'', lat:''}); }
     if(it.i||it.iu){ fetchImg(it.i||it.iu).then(d=>{ p.img = d; toast('Poza focarului preluată ✓'); renderStep(); }).catch(()=>toast('Poza nu a putut fi preluată')); }
     const hay = normS(it.n+' '+(it.b||''));
     p.brand = hay.includes('bokar') ? 'BOKAR' : hay.includes('spartherm') ? 'Spartherm' : 'Altul';
@@ -1315,20 +1317,31 @@ const GRILE = {
   lin:[['90×400',266,26],['90×600',406,29],['90×700',476,30],['90×800',546,32],['90×1000',686,36]],
   colt:[['90×600×400',686,54],['90×650×450',756,59],['90×700×400',756,70],['90×750×450',826,70],['90×800×400',826,75],['90×850×450',896,75]]
 };
-const GRILE_STD = { // sus mai lungi, jos mai scurtă
-  lin:{ M:['90×700','90×600'], L:['90×800','90×700'], XL:['90×1000','90×800'] },
-  colt:{ M:['90×650×450','90×600×400'], L:['90×750×450','90×650×450'], XL:['90×850×450','90×750×450'] }
+// După lățimea geamului frontal (cm): [până la, sus, jos]. Sus cât geamul, jos cu o mărime mai mică
+const GRILE_LAT = {
+  colt:[[65,'90×650×450','90×600×400'],[76,'90×750×450','90×650×450'],[90,'90×850×450','90×750×450']],
+  lin:[[50,'90×400','90×400'],[65,'90×600','90×400'],[75,'90×700','90×600'],[90,'90×800','90×700'],[110,'90×1000','90×800']]
 };
+// Forma și lățimea geamului, citite din numele focarului (doar unde numele le conține)
+function geamDinNume(n){
+  let m; const u = String(n||'').toUpperCase();
+  if(m = u.match(/BOKAR\s+(\d{2})5047/)) return {forma:'colt', lat:+m[1]};
+  if(m = u.match(/BOKAR\s+(\d{2,3})50\b/)) return {forma:'drept', lat:+m[1]};
+  if(/SPARTHERM/.test(u) && (m = u.match(/\b(3RL|U|2LR|2L|2R|1V|FD)H?-(\d{2,3})H?\b/))) return {forma:/^2/.test(m[1])?'colt':/^(3|U)/.test(m[1])?'trei':'drept', lat:+m[2]};
+  if(/ROMOTOP HEAT/.test(u) && (m = u.match(/\b(\d{2})\.(\d{2})(\.\d{2})?\b/))) return {forma:m[3]?'colt':'drept', lat:+m[1]};
+  if(/AUSTROFLAMM/.test(u) && (m = u.match(/\b(\d{2,3})X\d{2}\s+[KS]\b/))) return {forma:'drept', lat:+m[1]};
+  return null;
+}
 const GRILE_BUC = { sus:2, jos:1 };
 const GR_IESIRE = 1.3; // aerul cald se dilată: ieșirea (sus) cu minimum 30% peste intrare (jos)
 function grFam(){ return data.gr && data.gr.forma==='colt' ? 'colt' : 'lin'; }
 function setGrile(ch){
-  const g = data.gr = Object.assign(data.gr || {forma:'', sus:'', jos:'', man:false}, ch||{});
-  if(ch && ch.forma) g.man = false;
+  const g = data.gr = Object.assign(data.gr || {forma:'', lat:'', sus:'', jos:'', man:false}, ch||{});
+  if(ch && (ch.forma || 'lat' in ch)) g.man = false;
   const c = matCat(); c.produse = c.produse.filter(p=>!/^Set Grile luft/i.test(p.denumire));
-  if(!g.forma) return;
-  const fam = grFam(), n = Number((platesRow()||{}).cantitate)||0;
-  if(!g.man){ const st = GRILE_STD[fam][n>37?'XL':n>27?'L':'M']; g.sus = st[0]; g.jos = st[1]; }
+  const fam = grFam(), n = Number(g.lat)||0;
+  if(!g.forma || !n){ c.produse = c.produse.filter(p=>!p.gr); return; }
+  if(!g.man){ const t = GRILE_LAT[fam], st = t.find(x=>n<=x[0]) || t[t.length-1]; g.sus = st[1]; g.jos = st[2]; }
   ['sus','jos'].forEach(k=>{
     let p = c.produse.find(x=>x.gr===k); if(!p){ p = newProd(); p.gr = k; p.cantitate = GRILE_BUC[k]; c.produse.push(p); }
     const r = GRILE[fam].find(x=>x[0]===g[k]);
@@ -1339,6 +1352,7 @@ function grHtml(){
   const g = data.gr || {}, fam = grFam();
   const sel = k => `<div class="w-f"><label>${k==='sus'?'Sus, 2 bucăți':'Jos, 1 bucată'}</label><select data-b="g||${k}" data-re="1">${GRILE[fam].map(r=>`<option ${r[0]===g[k]?'selected':''}>${r[0]}</option>`).join('')}</select></div>`;
   return `<div class="w-f"><label>Geamul focarului</label><div class="w-modes">${[['drept','Drept'],['colt','Pe colț'],['trei','Trei laturi']].map(([v,t])=>`<button class="w-btn ${g.forma===v?'w-btn-main':'w-btn-ghost'}" data-act="qgeam|${v}">${t}</button>`).join(' ')}</div></div>
+  <div class="w-f"><label>Lățimea geamului din față (cm)</label><input type="number" inputmode="decimal" data-b="g||lat" value="${esc(g.lat||'')}" placeholder="ex: 75"></div>
   ${g.forma ? `<div class="w-row">${sel('sus')}${sel('jos')}</div><div class="w-note" id="tGr"></div>` : ''}`;
 }
 
@@ -1357,7 +1371,7 @@ function setConsum(){
   });
 }
 function pachetRows(){ return activeProds(matCat()).filter(p=>p.per10 || p.rap || p===platesRow()); }
-function setPlaci(n){ const p = platesRow(); if(p){ p.cantitate = Math.max(0, Number(n)||0); p.off = !(p.cantitate>0); } setGrile(); syncGrSel(); }
+function setPlaci(n){ const p = platesRow(); if(p){ p.cantitate = Math.max(0, Number(n)||0); p.off = !(p.cantitate>0); } }
 function syncGrSel(){ ['sus','jos'].forEach(k=>{ const e = document.querySelector('[data-b="g||'+k+'"]'); if(e && data.gr) e.value = data.gr[k]; }); }
 function aerRow(){ return matCat().produse.find(p=>p.aer || /Admisie aer/i.test(p.denumire)); }
 function setAer(tip, m){
@@ -1406,6 +1420,7 @@ function quickMissing(){
   if(quickCos()!=='0' && !(Number(catByTip('cos-de-fum').produse[0].pret)>0)) m.push('prețul coșului');
   const pl = platesRow(); if(!pl || pl.off || !(Number(pl.cantitate)>0)) m.push('mărimea șemineului');
   if(!(data.gr && data.gr.forma)) m.push('forma geamului');
+  else if(!(Number(data.gr.lat)>0)) m.push('lățimea geamului');
   const ar = aerRow(); if(ar && !ar.off && ar.aer==='dist' && !(Number(ar.aerM)>0)) m.push('metrii prizei de aer');
   if(!(Number(depState().km)>0)) m.push('kilometrii'); return m;
 }
