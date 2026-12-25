@@ -1775,7 +1775,7 @@ const RC_CAT_EN = {'Geam / sticlă':'Glass','Garnituri':'Seals','Ușă / balamal
   'Regulator de aer':'Air regulator','Corp / sudură / deformare':'Body / welding / deformation','Tiraj / ardere':'Draft / combustion',
   'Livrare / ambalaj (deteriorat la transport)':'Delivery / packaging (transport damage)','Altceva':'Other'};
 const RC_STATUS = { nou:['Nou','warn'], trimis:['Trimis producătorului','info'], rezolvat:['Rezolvat','ok'], respins:['Respins',''] };
-const RC_MAX_FOTO = 4;
+const RC_MAX_FOTO = 8;
 const rcEsc = s => String(s ?? '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 const rcDRo = iso => { if(!iso) return '—'; const [y,m,d] = String(iso).slice(0,10).split('-'); return `${d}.${m}.${y}`; };
 const rcToday = () => { const d = new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10); };
@@ -1813,6 +1813,19 @@ async function rcLookup(serie){
 
 // ---------- partener ----------
 let rcFiles = [];
+// o reclamație poate avea mai multe probleme pe aceeași serie (ex.: geam ciobit + garnitură + vopsea)
+function rcProbRow(i){
+  return `<div class="rc-prob" data-prob="${i}" style="border:1px solid var(--line);border-radius:8px;padding:12px 12px 4px;margin:0 0 12px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin:0 0 8px"><b class="rc-prob-t" style="font-size:13.5px">Problema ${i+1}</b>
+      <button type="button" class="btn btn-secondary rc-prob-x" style="padding:3px 10px;font-size:12px" ${i===0?'hidden':''}>Șterge</button></div>
+    <div class="field-row"><div class="field"><label>Categorie</label><select class="rcCat">${RC_CATEGORII.map(c => `<option>${c}</option>`).join('')}</select></div>
+      <div class="field rcGravWrap"><label>Gravitate</label><select class="rcGrav"><option value="mica">Mică (aspect, se poate folosi)</option><option value="medie" selected>Medie (funcționează cu probleme)</option><option value="mare">Mare (nu se poate folosi)</option></select></div></div>
+    <div class="field"><label>Descriere</label><textarea class="rcDesc" rows="3" placeholder="${i===0 ? 'Ce s-a întâmplat, de când, în ce condiții. Ex.: geamul s-a ciobit pe colțul de jos, era prea strâns în ramă.' : 'Ex.: garnitura geamului era prinsă și strivită; legată de problema 1.'}"></textarea></div>
+    <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:0 0 10px"><input type="checkbox" class="rcInloc"> Am înlocuit piesa</label>
+  </div>`;
+}
+const RC_GRAV_ORD = { mica:1, medie:2, mare:3 };
+const rcProbsOf = r => (Array.isArray(r.probleme) && r.probleme.length) ? r.probleme : [{ categorie:r.categorie||'', gravitate:r.gravitate||'', descriere:r.descriere||'', inlocuit:false }];
 function rcPartnerOpts(){
   const ps = (CACHE.parteneriConturi||[]).filter(p => p.activ!==false && p.nume).sort((a,b) => String(a.nume).localeCompare(String(b.nume)));
   return `<option value="">Flamart (client direct / montaj propriu)</option>` + ps.map(p => `<option value="${rcEsc(p.uid||p.id)}">${rcEsc(p.nume)}</option>`).join('');
@@ -1829,9 +1842,8 @@ function rcPartnerForm(admin){
       <input id="rcSerie" placeholder="BOKAR-2026-0405-7550L-01610" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase;font-family:ui-monospace,Menlo,monospace"></div>
       <div class="field"><label>Data constatării</label><input id="rcData" type="date"></div></div>
     <div id="rcInfo" class="rc-info" hidden></div>
-    <div class="field-row"><div class="field"><label>Categorie</label><select id="rcCat">${RC_CATEGORII.map(c => `<option>${c}</option>`).join('')}</select></div>
-      <div class="field" id="rcGravWrap"><label>Gravitate</label><select id="rcGrav"><option value="mica">Mică (aspect, se poate folosi)</option><option value="medie" selected>Medie (funcționează cu probleme)</option><option value="mare">Mare (nu se poate folosi)</option></select></div></div>
-    <div class="field"><label>Descriere</label><textarea id="rcDesc" rows="4" placeholder="Ce s-a întâmplat, de când, în ce condiții. Ex.: după 3 luni de folosire, garnitura ușii s-a desprins pe latura de sus."></textarea></div>
+    <div id="rcProbs"></div>
+    <button class="btn btn-secondary" type="button" id="rcAddProb" style="margin:0 0 16px">+ Adaugă încă o problemă</button>
     <div class="field"><label>Poze (până la ${RC_MAX_FOTO})</label>
       <input id="rcFoto" type="file" accept="image/*" multiple>
       <div id="rcThumbs" class="rc-thumbs"></div></div>
@@ -1844,7 +1856,14 @@ function rcBindPartner(admin){
   let tip = 'reclamatie';
   document.querySelectorAll('[data-rct]').forEach(b => b.onclick = () => { tip = b.dataset.rct;
     document.querySelectorAll('[data-rct]').forEach(x => x.classList.toggle('active', x===b));
-    document.getElementById('rcGravWrap').style.display = tip==='reclamatie' ? '' : 'none'; });
+    document.querySelectorAll('.rcGravWrap').forEach(w => w.style.display = tip==='reclamatie' ? '' : 'none'); });
+  const probsBox = document.getElementById('rcProbs');
+  const renum = () => probsBox.querySelectorAll('.rc-prob').forEach((el,i) => { el.querySelector('.rc-prob-t').textContent = `Problema ${i+1}`; el.querySelector('.rc-prob-x').hidden = i===0; });
+  const addProb = () => { const n = probsBox.querySelectorAll('.rc-prob').length; probsBox.insertAdjacentHTML('beforeend', rcProbRow(n));
+    const el = probsBox.lastElementChild; el.querySelector('.rcGravWrap').style.display = tip==='reclamatie' ? '' : 'none';
+    el.querySelector('.rc-prob-x').onclick = () => { el.remove(); renum(); }; return el; };
+  probsBox.innerHTML = ''; addProb();
+  document.getElementById('rcAddProb').onclick = () => addProb().querySelector('.rcDesc').focus();
   document.getElementById('rcData').value = rcToday();
   const serie = document.getElementById('rcSerie'), info = document.getElementById('rcInfo');
   let lookup = null, t = null;
@@ -1863,9 +1882,14 @@ function rcBindPartner(admin){
     e.target.value = ''; drawThumbs(); };
   document.getElementById('rcSend').onclick = async () => {
     const out = document.getElementById('rcOut'), btn = document.getElementById('rcSend');
-    const S = serie.value.trim().toUpperCase(), desc = document.getElementById('rcDesc').value.trim();
+    const S = serie.value.trim().toUpperCase();
+    const probleme = [...probsBox.querySelectorAll('.rc-prob')].map(el => ({ categorie:el.querySelector('.rcCat').value,
+      gravitate: tip==='reclamatie' ? el.querySelector('.rcGrav').value : '', descriere:el.querySelector('.rcDesc').value.trim().slice(0,2000), inlocuit:el.querySelector('.rcInloc').checked }));
     if(S.length < 10){ out.innerHTML = '<div class="rc-info bad">Scrie seria de șasiu.</div>'; return; }
-    if(desc.length < 10){ out.innerHTML = '<div class="rc-info bad">Descrie pe scurt problema sau sugestia.</div>'; return; }
+    const goala = probleme.findIndex(x => x.descriere.length < 5);
+    if(goala >= 0){ out.innerHTML = `<div class="rc-info bad">Descrie pe scurt problema ${goala+1}${probleme.length>1?' sau șterge-o':''}.</div>`; return; }
+    const desc = probleme.length===1 ? probleme[0].descriere : probleme.map((x,i) => `${i+1}. ${x.categorie}: ${x.descriere}${x.inlocuit?' (piesă înlocuită)':''}`).join('\n');
+    const gravMax = tip==='reclamatie' ? probleme.reduce((m,x) => RC_GRAV_ORD[x.gravitate] > RC_GRAV_ORD[m] ? x.gravitate : m, 'mica') : '';
     if(tip==='reclamatie' && !rcFiles.length && !confirm('Nu ai adăugat nicio poză. Producătorul cere de obicei poze pentru reclamații. Trimiți totuși?')) return;
     btn.disabled = true; btn.textContent = 'Se trimite…'; out.innerHTML = '';
     try{
@@ -1873,15 +1897,15 @@ function rcBindPartner(admin){
       const now = new Date(), nr = `RC-${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}-${Math.random().toString(36).slice(2,6).toUpperCase()}`;
       const ref = await db.collection('reclamatii').add({
         nr, tip, serie:S, model:L.model||'', varianta:L.varianta||'', dataMontaj:L.dataMontaj||'', clientJudet:L.judet||'',
-        categorie:document.getElementById('rcCat').value, gravitate: tip==='reclamatie' ? document.getElementById('rcGrav').value : '',
-        descriere:desc.slice(0,3000), dataConstatare:document.getElementById('rcData').value || rcToday(), nrFoto:rcFiles.length,
+        categorie:[...new Set(probleme.map(x => x.categorie))].join(' + '), gravitate:gravMax, probleme,
+        descriere:desc.slice(0,6000), dataConstatare:document.getElementById('rcData').value || rcToday(), nrFoto:rcFiles.length,
         status:'nou', borderou:'', dataTrimitere:'', raspuns:'',
         ...(admin ? (() => { const sp = document.getElementById('rcPart'); return { partener: sp.value ? sp.options[sp.selectedIndex].text : 'Flamart', partenerUid: sp.value || '', adaugatDe: currentUser.name || 'Admin' }; })()
                   : { partener:currentUser.name, partenerUid:currentUser.uid }),
         createdBy:currentUser.uid, created:now.toISOString() });
       for(let i=0;i<rcFiles.length;i++) await db.collection('reclamatiiFoto').add({ reclamatieId:ref.id, idx:i, data:rcFiles[i], createdBy:currentUser.uid });
       out.innerHTML = `<div class="rc-info ok">${admin ? 'Adăugat' : 'Trimis'}. Numărul înregistrării: <b>${nr}</b>. Îl găsești mai jos, cu statusul la zi.</div>`;
-      serie.value = ''; document.getElementById('rcDesc').value = ''; info.hidden = true; rcFiles = []; drawThumbs(); lookup = null;
+      serie.value = ''; probsBox.innerHTML = ''; addProb(); info.hidden = true; rcFiles = []; drawThumbs(); lookup = null;
       if(admin){ const sp = document.getElementById('rcPart'); if(sp) sp.value = ''; rcAdminReload(); } else rcLoadMine();
     }catch(e){ console.error(e); out.innerHTML = '<div class="rc-info bad">Nu s-a putut trimite. Verifică internetul și încearcă din nou.</div>'; if(typeof showDebugError==='function') showDebugError('reclamatii', e); }
     finally{ btn.disabled = false; btn.textContent = 'Trimite'; }
@@ -1935,7 +1959,7 @@ async function renderReclamatiiAdmin(){
         <td>${rcEsc(r.partener)}${r.adaugatDe?`<br><span style="color:#666;font-size:11px">introdus de ${rcEsc(r.adaugatDe)}</span>`:''}</td>
         <td><span style="font-family:ui-monospace,monospace;font-size:11px">${rcEsc(r.serie)}</span><br>${rcEsc(r.model)} ${rcEsc(r.varianta)}${r.dataMontaj?`<br><span style="color:#666;font-size:11px">montat ${rcDRo(r.dataMontaj)}</span>`:''}</td>
         <td>${r.tip==='feedback'?'Feedback':'<b>Reclamație</b>'}${r.gravitate?` · ${rcEsc(r.gravitate)}`:''}<br>${rcEsc(r.categorie)}</td>
-        <td style="max-width:260px">${rcEsc(r.descriere)}</td>
+        <td style="max-width:280px;white-space:pre-line">${rcEsc(r.descriere)}</td>
         <td>${r.nrFoto?`<button class="btn btn-secondary" type="button" data-rcfoto="${r.id}" style="padding:4px 8px;font-size:12px">${r.nrFoto} foto</button>`:'—'}</td>
         <td><select data-rcst="${r.id}">${Object.entries(RC_STATUS).map(([k,[t]]) => `<option value="${k}" ${r.status===k?'selected':''}>${t}</option>`).join('')}</select></td>
         <td><input data-rcr="${r.id}" value="${rcEsc(r.raspuns)}" placeholder="Răspunsul producătorului" style="min-width:160px"></td></tr>`).join('')}</tbody></table></div>`;
@@ -1982,14 +2006,16 @@ async function rcBorderou(){
     for(const r of sel){
       const f = r.nrFoto ? await rcFotos(r.id) : [];
       const names = f.map((x,i) => { const n = `${r.nr}_${i+1}.jpg`; foto.file(n, x.data.split(',')[1], { base64:true }); return n; });
-      rows.push({ 'Nr. / No.':r.nr, 'Data / Date':rcDRo(r.created), 'Tip / Type':r.tip==='feedback'?'Feedback':'Reclamație / Claim',
+      const pr = rcProbsOf(r);
+      pr.forEach((x,i) => rows.push({ 'Nr. / No.':pr.length>1 ? `${r.nr}/${i+1}` : r.nr, 'Data / Date':rcDRo(r.created), 'Tip / Type':r.tip==='feedback'?'Feedback':'Reclamație / Claim',
         'Serie de șasiu / Serial no.':r.serie, 'Model':`${r.model||''} ${r.varianta||''}`.trim(), 'Data montajului / Installation date':rcDRo(r.dataMontaj),
-        'Data constatării / Date found':rcDRo(r.dataConstatare), 'Categorie / Category':`${r.categorie} / ${RC_CAT_EN[r.categorie]||''}`,
-        'Gravitate / Severity':({mica:'Mică / Minor',medie:'Medie / Medium',mare:'Mare / Major'})[r.gravitate]||'', 'Descriere / Description':r.descriere,
-        'Județ client / Region':r.clientJudet||'', 'Partener / Dealer':r.partener, 'Poze / Photos':names.join(', ') });
+        'Data constatării / Date found':rcDRo(r.dataConstatare), 'Categorie / Category':`${x.categorie} / ${RC_CAT_EN[x.categorie]||''}`,
+        'Gravitate / Severity':({mica:'Mică / Minor',medie:'Medie / Medium',mare:'Mare / Major'})[x.gravitate]||'', 'Descriere / Description':x.descriere,
+        'Piesă înlocuită / Part replaced':x.inlocuit ? 'Da / Yes' : 'Nu / No',
+        'Județ client / Region':r.clientJudet||'', 'Partener / Dealer':r.partener, 'Poze / Photos':names.join(', ') }));
     }
     const ws = XLSX.utils.json_to_sheet(rows);
-    ws['!cols'] = [{wch:20},{wch:11},{wch:18},{wch:30},{wch:18},{wch:14},{wch:14},{wch:38},{wch:16},{wch:60},{wch:14},{wch:22},{wch:40}];
+    ws['!cols'] = [{wch:22},{wch:11},{wch:18},{wch:30},{wch:18},{wch:14},{wch:14},{wch:38},{wch:16},{wch:60},{wch:14},{wch:14},{wch:22},{wch:40}];
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Borderou');
     const info = XLSX.utils.aoa_to_sheet([[`BOKAR România — ${bnr}`],[`Importator / Importer: Flamart`],[`Data / Date: ${rcDRo(rcToday())}`],[`Înregistrări / Records: ${sel.length}`]]);
     XLSX.utils.book_append_sheet(wb, info, 'Info');
