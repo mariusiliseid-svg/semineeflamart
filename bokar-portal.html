@@ -1949,7 +1949,8 @@ async function renderReclamatiiAdmin(){
         <button class="btn btn-primary" type="button" id="rcBord">Descarcă borderou (selectate)</button></div></div>
     <div id="rcTbl"></div>
     <p style="color:#666;font-size:12px;margin:12px 0 0">Borderoul e o arhivă ZIP cu un Excel (coloane în română și engleză) și pozele, numite după numărul reclamației. După descărcare, reclamațiile selectate trec în „Trimis producătorului”, cu numărul borderoului.</p>
-  </div>`;
+  </div>
+  <div class="card" id="rcStats"></div>`;
   const draw = () => {
     const f = document.getElementById('rcF').value, list = RC_LIST.filter(r => !f || r.status===f);
     document.getElementById('rcTbl').innerHTML = !list.length ? '<div class="empty">Nimic de afișat.</div>' : `<div style="overflow-x:auto"><table class="rc-adm"><thead><tr>
@@ -1974,6 +1975,7 @@ async function renderReclamatiiAdmin(){
   const addBtn = document.getElementById('rcAddBtn'), addBox = document.getElementById('rcAddBox');
   addBtn.onclick = () => { addBox.hidden = !addBox.hidden; addBtn.textContent = addBox.hidden ? '+ Adaugă reclamație' : 'Închide formularul'; if(!addBox.hidden) document.getElementById('rcSerie').focus(); };
   RC_DRAW = draw;
+  rcDrawStats();
 }
 let RC_DRAW = null;
 // după adăugarea din admin: reîncarcă doar lista, formularul rămâne deschis pentru următoarea
@@ -1981,6 +1983,75 @@ async function rcAdminReload(){
   try{ const s = await db.collection('reclamatii').get(); RC_LIST = s.docs.map(d => ({ id:d.id, ...d.data() })); RC_LIST.sort((a,b) => String(b.created).localeCompare(String(a.created))); }catch(e){ console.error(e); return; }
   const f = document.getElementById('rcF'); if(f) f.value = 'nou';
   if(RC_DRAW) RC_DRAW();
+  rcDrawStats();
+}
+
+// ---------- statistici: pe categorie de defect, pe lot de fabricație și pe model ----------
+// Lotul = luna de fabricație din serie (BOKAR-AAAA-LLZZ-…). Baza de calcul = focarele importate (unități cu serie).
+const rcLot = serie => { const p = parseSerie(String(serie||'')); return p ? p.dataFabricatie.slice(0,7) : ''; };
+const rcLotRo = l => { if(!l) return 'Fără lot'; const [y,m] = l.split('-'); return `${['ian','feb','mar','apr','mai','iun','iul','aug','sep','oct','nov','dec'][+m-1]} ${y}`; };
+function rcStatsData(an){
+  const recl = RC_LIST.filter(r => r.tip!=='feedback' && r.status!=='respins' && (!an || String(r.dataConstatare||r.created).slice(0,4)===an));
+  const probs = []; recl.forEach(r => rcProbsOf(r).forEach(x => probs.push({ ...x, r, serie:String(r.serie||'').toUpperCase(), model:`${r.model||''} ${r.varianta||''}`.trim() || '—', lot:rcLot(r.serie) })));
+  const units = (CACHE.unitati||[]).filter(u => u.serie);
+  const unitLot = {}, unitModel = {};
+  units.forEach(u => { const l = rcLot(u.serie); unitLot[l] = (unitLot[l]||0)+1; const m = `${u.model||''} ${u.varianta||''}`.trim(); unitModel[m] = (unitModel[m]||0)+1; });
+  const group = key => { const g = {};
+    probs.forEach(x => { const k = x[key]; const o = g[k] || (g[k] = { k, n:0, serii:new Set(), mare:0, inloc:0, cat:{} });
+      o.n++; o.serii.add(x.serie); if(x.gravitate==='mare') o.mare++; if(x.inlocuit) o.inloc++; o.cat[x.categorie] = (o.cat[x.categorie]||0)+1; });
+    return Object.values(g).sort((a,b) => b.n-a.n); };
+  return { recl, probs, units, unitLot, unitModel, cat:group('categorie'), lot:group('lot').sort((a,b) => String(b.k).localeCompare(String(a.k))), model:group('model'),
+    serii:new Set(probs.map(x => x.serie)) };
+}
+function rcDrawStats(){
+  const el = document.getElementById('rcStats'); if(!el) return;
+  const ani = [...new Set(RC_LIST.map(r => String(r.dataConstatare||r.created||'').slice(0,4)).filter(Boolean))].sort().reverse();
+  const an = el.dataset.an ?? (ani[0] || '');
+  const D = rcStatsData(an), pct = (a,b) => b ? (Math.round(a/b*1000)/10).toString().replace('.',',') + ' %' : '—';
+  const top = o => Object.entries(o.cat).sort((a,b) => b[1]-a[1]).slice(0,3).map(([c,n]) => `${rcEsc(c)} (${n})`).join(', ');
+  const bar = (n, max) => `<div style="height:8px;border-radius:4px;background:var(--red);width:${max ? Math.max(4, Math.round(n/max*100)) : 0}%"></div>`;
+  const maxC = D.cat.length ? D.cat[0].n : 0;
+  const kpi = (v,t) => `<div style="flex:1 1 120px;border:1px solid var(--line);border-radius:8px;padding:10px 12px"><div style="font-size:22px;font-weight:800">${v}</div><div style="font-size:12px;color:#666">${t}</div></div>`;
+  el.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:12px">
+      <div><h2 style="margin:0">Statistici defecte</h2><p style="color:#666;font-size:13px;margin:4px 0 0">Pe categorie, pe lot de fabricație (luna din serie) și pe model. Fără feedback și fără reclamațiile respinse.</p></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="rcStAn"><option value="">Toți anii</option>${ani.map(a => `<option ${a===an?'selected':''}>${a}</option>`).join('')}</select>
+        <button class="btn btn-secondary" type="button" id="rcStXls">Descarcă raport pentru producător (Excel)</button></div></div>
+    ${!D.probs.length ? '<div class="empty">Nu sunt reclamații în perioada aleasă.</div>' : `
+    <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px">
+      ${kpi(D.recl.length,'reclamații')}${kpi(D.probs.length,'probleme raportate')}${kpi(D.serii.size,'focare afectate')}
+      ${kpi(pct(D.serii.size, D.units.length),'din focarele importate')}${kpi(D.probs.filter(x => x.inlocuit).length,'piese înlocuite')}</div>
+    <h3 style="margin:0 0 8px;font-size:15px">Pe categorie de defect</h3>
+    <div style="overflow-x:auto"><table><thead><tr><th>Categorie</th><th style="width:28%"></th><th>Probleme</th><th>% din probleme</th><th>Focare</th><th>Gravitate mare</th><th>Piese înlocuite</th></tr></thead><tbody>
+      ${D.cat.map(o => `<tr><td><b>${rcEsc(o.k)}</b></td><td>${bar(o.n, maxC)}</td><td>${o.n}</td><td>${pct(o.n, D.probs.length)}</td><td>${o.serii.size}</td><td>${o.mare||'—'}</td><td>${o.inloc||'—'}</td></tr>`).join('')}</tbody></table></div>
+    <h3 style="margin:18px 0 8px;font-size:15px">Pe lot de fabricație</h3>
+    <div style="overflow-x:auto"><table><thead><tr><th>Lot</th><th>Focare importate</th><th>Focare cu probleme</th><th>Rată</th><th>Probleme</th><th>Categorii principale</th></tr></thead><tbody>
+      ${D.lot.map(o => `<tr><td><b>${rcLotRo(o.k)}</b></td><td>${D.unitLot[o.k]||'—'}</td><td>${o.serii.size}</td><td>${pct(o.serii.size, D.unitLot[o.k])}</td><td>${o.n}</td><td>${top(o)}</td></tr>`).join('')}</tbody></table></div>
+    <h3 style="margin:18px 0 8px;font-size:15px">Pe model</h3>
+    <div style="overflow-x:auto"><table><thead><tr><th>Model</th><th>Focare importate</th><th>Focare cu probleme</th><th>Rată</th><th>Probleme</th><th>Categorii principale</th></tr></thead><tbody>
+      ${D.model.map(o => `<tr><td><b>${rcEsc(o.k)}</b></td><td>${D.unitModel[o.k]||'—'}</td><td>${o.serii.size}</td><td>${pct(o.serii.size, D.unitModel[o.k])}</td><td>${o.n}</td><td>${top(o)}</td></tr>`).join('')}</tbody></table></div>
+    <p style="color:#666;font-size:12px;margin:12px 0 0">Rata = focare cu cel puțin o reclamație, din focarele importate cu serie în același lot sau model. Pentru o reclamație cu mai multe probleme, fiecare problemă se numără la categoria ei.</p>`}`;
+  document.getElementById('rcStAn').onchange = e => { el.dataset.an = e.target.value; rcDrawStats(); };
+  document.getElementById('rcStXls').onclick = () => rcStatsXls(an);
+}
+async function rcStatsXls(an){
+  const D = rcStatsData(an); if(!D.probs.length){ alert('Nu sunt date pentru perioada aleasă.'); return; }
+  try{ await rcLoadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'); }catch(e){ alert('Nu am putut încărca generatorul Excel.'); return; }
+  const r1 = x => Math.round(x*10)/10;
+  const wb = XLSX.utils.book_new(), add = (rows, name, cols) => { const ws = XLSX.utils.json_to_sheet(rows); ws['!cols'] = cols.map(w => ({ wch:w })); XLSX.utils.book_append_sheet(wb, ws, name); };
+  add([{ 'Raport / Report':`BOKAR România — defecte raportate / reported defects ${an || 'toți anii / all years'}` }, { 'Raport / Report':`Reclamații / Claims: ${D.recl.length}` },
+    { 'Raport / Report':`Probleme / Issues: ${D.probs.length}` }, { 'Raport / Report':`Focare afectate / Units affected: ${D.serii.size} din / of ${D.units.length} importate / imported` },
+    { 'Raport / Report':`Generat / Generated: ${rcDRo(rcToday())} · Importator / Importer: Flamart` }], 'Rezumat', [90]);
+  add(D.cat.map(o => ({ 'Categorie / Category':`${o.k} / ${RC_CAT_EN[o.k]||''}`, 'Probleme / Issues':o.n, '% din probleme / % of issues':r1(o.n/D.probs.length*100),
+    'Focare / Units':o.serii.size, 'Gravitate mare / Major':o.mare, 'Piese înlocuite / Parts replaced':o.inloc })), 'Categorii', [48,14,20,12,16,22]);
+  const grp = (list, base, label) => list.map(o => ({ [label]:o.k ? (label.startsWith('Lot') ? `${o.k}` : o.k) : '—', 'Focare importate / Units imported':base[o.k]||'',
+    'Focare cu probleme / Units with issues':o.serii.size, 'Rată % / Rate %':base[o.k] ? r1(o.serii.size/base[o.k]*100) : '', 'Probleme / Issues':o.n,
+    'Categorii / Categories':Object.entries(o.cat).sort((a,b) => b[1]-a[1]).map(([c,n]) => `${RC_CAT_EN[c]||c} (${n})`).join(', ') }));
+  add(grp(D.lot, D.unitLot, 'Lot (an-lună fabricație / production month)'), 'Loturi', [30,22,24,14,14,60]);
+  add(grp(D.model, D.unitModel, 'Model'), 'Modele', [22,22,24,14,14,60]);
+  add(D.probs.map(x => ({ 'Nr. / No.':x.r.nr, 'Serie / Serial no.':x.serie, 'Model':x.model, 'Lot':x.lot, 'Data / Date':rcDRo(x.r.dataConstatare||x.r.created),
+    'Categorie / Category':`${x.categorie} / ${RC_CAT_EN[x.categorie]||''}`, 'Gravitate / Severity':({mica:'Minor',medie:'Medium',mare:'Major'})[x.gravitate]||'',
+    'Piesă înlocuită / Part replaced':x.inlocuit ? 'Da / Yes' : 'Nu / No', 'Descriere / Description':x.descriere })), 'Detaliu', [20,30,16,10,12,40,10,14,70]);
+  XLSX.writeFile(wb, `BOKAR-raport-defecte-${an || 'toti-anii'}.xlsx`);
 }
 async function rcFotos(id){ const s = await db.collection('reclamatiiFoto').where('reclamatieId','==',id).get(); return s.docs.map(d => d.data()).sort((a,b) => a.idx-b.idx); }
 async function rcShowFoto(id){
