@@ -1826,6 +1826,19 @@ function rcProbRow(i){
 }
 const RC_GRAV_ORD = { mica:1, medie:2, mare:3 };
 const rcProbsOf = r => (Array.isArray(r.probleme) && r.probleme.length) ? r.probleme : [{ categorie:r.categorie||'', gravitate:r.gravitate||'', descriere:r.descriere||'', inlocuit:false }];
+// seriile unui partener: comenzi, vânzări din custodie, focare în custodie, unități vândute lui și garanțiile înregistrate de el
+function rcPartnerSerii(uid){
+  const cont = (CACHE.parteneriConturi||[]).find(p => (p.uid||p.id)===uid); if(!cont) return [];
+  const nume = cont.nume, U = CACHE.unitati||[], norm = x => String(x||'').trim().toUpperCase(), map = new Map();
+  const add = (serie, sursa, model) => { const S = norm(serie); if(!S || map.has(S)) return; const u = U.find(x => norm(x.serie)===S);
+    map.set(S, { serie:S, sursa, model: model || (u ? `${u.model||''} ${u.varianta||''}`.trim() : '') }); };
+  const mine = c => c.dealer===nume || (c.dealerUid && c.dealerUid===uid);
+  (CACHE.garantii||[]).filter(g => g.inregistratDe===nume).forEach(g => add(g.serie, 'garanție', `${g.model||''} ${g.varianta||''}`.trim()));
+  [...(CACHE.dealeriComenzi||[]), ...(CACHE.vanzariCustodie||[])].filter(mine).forEach(c => (c.serii||[]).forEach(x => add(x, 'cumpărat')));
+  U.filter(u => u.partener===nume && u.serie).forEach(u => add(u.serie, u.status==='custodie' ? 'în custodie' : 'cumpărat'));
+  (CACHE.custodii||[]).filter(c => c.dealerUid===uid && c.status==='activ').forEach(c => cuExpuse(c).forEach(p => { const u = U.find(x => x.id===p.unitId); if(u) add(u.serie, 'în custodie'); }));
+  return [...map.values()].sort((a,b) => a.serie.localeCompare(b.serie));
+}
 function rcPartnerOpts(){
   const ps = (CACHE.parteneriConturi||[]).filter(p => p.activ!==false && p.nume).sort((a,b) => String(a.nume).localeCompare(String(b.nume)));
   return `<option value="">Flamart (client direct / montaj propriu)</option>` + ps.map(p => `<option value="${rcEsc(p.uid||p.id)}">${rcEsc(p.nume)}</option>`).join('');
@@ -1834,7 +1847,8 @@ function rcPartnerForm(admin){
   return `<div class="card">
     <h2 style="margin:0 0 4px">${admin ? 'Adaugă o reclamație sau un feedback' : 'Trimite o reclamație sau un feedback'}</h2>
     <p style="color:#666;font-size:13.5px;margin:0 0 16px">${admin ? 'Pentru reclamațiile primite la telefon, pe e-mail sau de la clienții Flamart. Intră în aceeași listă și în același borderou ca cele trimise de parteneri.' : 'Pe seria de șasiu a focarului. Flamart le centralizează și le transmite producătorului.'}</p>
-    ${admin ? `<div class="field"><label>Partener / sursă</label><select id="rcPart">${rcPartnerOpts()}</select></div>` : ''}
+    ${admin ? `<div class="field-row"><div class="field"><label>Partener / sursă</label><select id="rcPart">${rcPartnerOpts()}</select></div>
+      <div class="field" id="rcSerPickWrap" hidden><label>Seriile partenerului</label><select id="rcSerPick"></select></div></div>` : ''}
     <div class="rc-type" role="group" aria-label="Tip">
       <button type="button" class="rc-t active" data-rct="reclamatie">Reclamație (defect)</button>
       <button type="button" class="rc-t" data-rct="feedback">Feedback / sugestie</button></div>
@@ -1867,9 +1881,17 @@ function rcBindPartner(admin){
   document.getElementById('rcData').value = rcToday();
   const serie = document.getElementById('rcSerie'), info = document.getElementById('rcInfo');
   let lookup = null, t = null;
+  if(admin){
+    const sp = document.getElementById('rcPart'), pw = document.getElementById('rcSerPickWrap'), pk = document.getElementById('rcSerPick');
+    sp.onchange = () => { const L = sp.value ? rcPartnerSerii(sp.value) : [];
+      pw.hidden = !sp.value;
+      pk.innerHTML = !L.length ? '<option value="">Nicio serie găsită: scrie seria mai jos</option>'
+        : `<option value="">Alege seria (${L.length})</option>` + L.map(x => `<option value="${rcEsc(x.serie)}">${rcEsc(x.serie)}${x.model?` · ${rcEsc(x.model)}`:''} · ${x.sursa}</option>`).join(''); };
+    pk.onchange = () => { if(!pk.value) return; serie.value = pk.value; serie.oninput(); };
+  }
   serie.oninput = () => { clearTimeout(t); t = setTimeout(async () => { const v = serie.value.trim(); if(v.length < 10){ info.hidden = true; lookup = null; return; }
     lookup = await rcLookup(v); info.hidden = false;
-    if(admin && lookup && lookup.partener){ const sp = document.getElementById('rcPart'); const o = [...sp.options].find(x => x.text===lookup.partener); if(o && !sp.value) sp.value = o.value; }
+    if(admin && lookup && lookup.partener){ const sp = document.getElementById('rcPart'); const o = [...sp.options].find(x => x.text===lookup.partener); if(o && !sp.value){ sp.value = o.value; sp.onchange(); } }
     if(lookup && lookup.model){ info.className = 'rc-info ok'; info.innerHTML = `Găsit: <b>BOKAR ${rcEsc(lookup.model)} ${rcEsc(lookup.varianta)}</b>${lookup.dataMontaj?` · montat ${rcDRo(lookup.dataMontaj)}`:''}${lookup.client?` · ${rcEsc(lookup.client)}`:''}`; }
     else if(lookup){ info.className = 'rc-info warn'; info.innerHTML = 'Seria are formatul corect, dar nu apare în garanții sau în stoc. Verifică seria; dacă e corectă, trimite oricum.'; }
     else { info.className = 'rc-info bad'; info.innerHTML = 'Seria nu are formatul BOKAR-AAAA-LLZZ-MODEL-NUMĂR.'; } }, 400); };
@@ -1906,7 +1928,7 @@ function rcBindPartner(admin){
       for(let i=0;i<rcFiles.length;i++) await db.collection('reclamatiiFoto').add({ reclamatieId:ref.id, idx:i, data:rcFiles[i], createdBy:currentUser.uid });
       out.innerHTML = `<div class="rc-info ok">${admin ? 'Adăugat' : 'Trimis'}. Numărul înregistrării: <b>${nr}</b>. Îl găsești mai jos, cu statusul la zi.</div>`;
       serie.value = ''; probsBox.innerHTML = ''; addProb(); info.hidden = true; rcFiles = []; drawThumbs(); lookup = null;
-      if(admin){ const sp = document.getElementById('rcPart'); if(sp) sp.value = ''; rcAdminReload(); } else rcLoadMine();
+      if(admin){ const sp = document.getElementById('rcPart'); if(sp){ sp.value = ''; sp.onchange(); } rcAdminReload(); } else rcLoadMine();
     }catch(e){ console.error(e); out.innerHTML = '<div class="rc-info bad">Nu s-a putut trimite. Verifică internetul și încearcă din nou.</div>'; if(typeof showDebugError==='function') showDebugError('reclamatii', e); }
     finally{ btn.disabled = false; btn.textContent = 'Trimite'; }
   };
