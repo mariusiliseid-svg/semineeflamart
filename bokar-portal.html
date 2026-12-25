@@ -1803,7 +1803,7 @@ async function rcLookup(serie){
   const S = serie.trim().toUpperCase(); if(!S) return null;
   try{
     const g = await db.collection('garantii').where('serie','==',S).limit(1).get();
-    if(!g.empty){ const d = g.docs[0].data(); return { model:d.model||'', varianta:d.varianta||'', dataMontaj:d.dataMontaj||'', client:d.clientNume||'', judet:d.judet||'', sursa:'garanție' }; }
+    if(!g.empty){ const d = g.docs[0].data(); return { model:d.model||'', varianta:d.varianta||'', dataMontaj:d.dataMontaj||'', client:d.clientNume||'', judet:d.judet||'', partener:(d.inregistratDe && d.inregistratDe!=='Admin') ? d.inregistratDe : '', sursa:'garanție' }; }
     const u = await db.collection('unitati').where('serie','==',S).limit(1).get();
     if(!u.empty){ const d = u.docs[0].data(); return { model:d.model||'', varianta:d.varianta||'', dataMontaj:'', client:'', judet:'', sursa:'stoc' }; }
   }catch(e){ console.error('rcLookup', e); }
@@ -1813,10 +1813,15 @@ async function rcLookup(serie){
 
 // ---------- partener ----------
 let rcFiles = [];
-function rcPartnerForm(){
+function rcPartnerOpts(){
+  const ps = (CACHE.parteneriConturi||[]).filter(p => p.activ!==false && p.nume).sort((a,b) => String(a.nume).localeCompare(String(b.nume)));
+  return `<option value="">Flamart (client direct / montaj propriu)</option>` + ps.map(p => `<option value="${rcEsc(p.uid||p.id)}">${rcEsc(p.nume)}</option>`).join('');
+}
+function rcPartnerForm(admin){
   return `<div class="card">
-    <h2 style="margin:0 0 4px">Trimite o reclamație sau un feedback</h2>
-    <p style="color:#666;font-size:13.5px;margin:0 0 16px">Pe seria de șasiu a focarului. Flamart le centralizează și le transmite producătorului.</p>
+    <h2 style="margin:0 0 4px">${admin ? 'Adaugă o reclamație sau un feedback' : 'Trimite o reclamație sau un feedback'}</h2>
+    <p style="color:#666;font-size:13.5px;margin:0 0 16px">${admin ? 'Pentru reclamațiile primite la telefon, pe e-mail sau de la clienții Flamart. Intră în aceeași listă și în același borderou ca cele trimise de parteneri.' : 'Pe seria de șasiu a focarului. Flamart le centralizează și le transmite producătorului.'}</p>
+    ${admin ? `<div class="field"><label>Partener / sursă</label><select id="rcPart">${rcPartnerOpts()}</select></div>` : ''}
     <div class="rc-type" role="group" aria-label="Tip">
       <button type="button" class="rc-t active" data-rct="reclamatie">Reclamație (defect)</button>
       <button type="button" class="rc-t" data-rct="feedback">Feedback / sugestie</button></div>
@@ -1833,9 +1838,9 @@ function rcPartnerForm(){
     <div id="rcOut"></div>
     <button class="btn btn-primary" type="button" id="rcSend">Trimite</button>
   </div>
-  <div id="rcMine"></div>`;
+  ${admin ? '' : '<div id="rcMine"></div>'}`;
 }
-function rcBindPartner(){
+function rcBindPartner(admin){
   let tip = 'reclamatie';
   document.querySelectorAll('[data-rct]').forEach(b => b.onclick = () => { tip = b.dataset.rct;
     document.querySelectorAll('[data-rct]').forEach(x => x.classList.toggle('active', x===b));
@@ -1845,6 +1850,7 @@ function rcBindPartner(){
   let lookup = null, t = null;
   serie.oninput = () => { clearTimeout(t); t = setTimeout(async () => { const v = serie.value.trim(); if(v.length < 10){ info.hidden = true; lookup = null; return; }
     lookup = await rcLookup(v); info.hidden = false;
+    if(admin && lookup && lookup.partener){ const sp = document.getElementById('rcPart'); const o = [...sp.options].find(x => x.text===lookup.partener); if(o && !sp.value) sp.value = o.value; }
     if(lookup && lookup.model){ info.className = 'rc-info ok'; info.innerHTML = `Găsit: <b>BOKAR ${rcEsc(lookup.model)} ${rcEsc(lookup.varianta)}</b>${lookup.dataMontaj?` · montat ${rcDRo(lookup.dataMontaj)}`:''}${lookup.client?` · ${rcEsc(lookup.client)}`:''}`; }
     else if(lookup){ info.className = 'rc-info warn'; info.innerHTML = 'Seria are formatul corect, dar nu apare în garanții sau în stoc. Verifică seria; dacă e corectă, trimite oricum.'; }
     else { info.className = 'rc-info bad'; info.innerHTML = 'Seria nu are formatul BOKAR-AAAA-LLZZ-MODEL-NUMĂR.'; } }, 400); };
@@ -1870,11 +1876,13 @@ function rcBindPartner(){
         categorie:document.getElementById('rcCat').value, gravitate: tip==='reclamatie' ? document.getElementById('rcGrav').value : '',
         descriere:desc.slice(0,3000), dataConstatare:document.getElementById('rcData').value || rcToday(), nrFoto:rcFiles.length,
         status:'nou', borderou:'', dataTrimitere:'', raspuns:'',
-        partener:currentUser.name, createdBy:currentUser.uid, created:now.toISOString() });
+        ...(admin ? (() => { const sp = document.getElementById('rcPart'); return { partener: sp.value ? sp.options[sp.selectedIndex].text : 'Flamart', partenerUid: sp.value || '', adaugatDe: currentUser.name || 'Admin' }; })()
+                  : { partener:currentUser.name, partenerUid:currentUser.uid }),
+        createdBy:currentUser.uid, created:now.toISOString() });
       for(let i=0;i<rcFiles.length;i++) await db.collection('reclamatiiFoto').add({ reclamatieId:ref.id, idx:i, data:rcFiles[i], createdBy:currentUser.uid });
-      out.innerHTML = `<div class="rc-info ok">Trimis. Numărul înregistrării: <b>${nr}</b>. Îl găsești mai jos, cu statusul la zi.</div>`;
+      out.innerHTML = `<div class="rc-info ok">${admin ? 'Adăugat' : 'Trimis'}. Numărul înregistrării: <b>${nr}</b>. Îl găsești mai jos, cu statusul la zi.</div>`;
       serie.value = ''; document.getElementById('rcDesc').value = ''; info.hidden = true; rcFiles = []; drawThumbs(); lookup = null;
-      rcLoadMine();
+      if(admin){ const sp = document.getElementById('rcPart'); if(sp) sp.value = ''; rcAdminReload(); } else rcLoadMine();
     }catch(e){ console.error(e); out.innerHTML = '<div class="rc-info bad">Nu s-a putut trimite. Verifică internetul și încearcă din nou.</div>'; if(typeof showDebugError==='function') showDebugError('reclamatii', e); }
     finally{ btn.disabled = false; btn.textContent = 'Trimite'; }
   };
@@ -1884,6 +1892,9 @@ async function rcLoadMine(){
   let list = [];
   try{ const s = await db.collection('reclamatii').where('createdBy','==',currentUser.uid).get(); list = s.docs.map(d => ({ id:d.id, ...d.data() })); }
   catch(e){ console.error(e); }
+  // și cele adăugate de admin în numele partenerului (dacă regulile Firestore permit citirea lor)
+  try{ const s = await db.collection('reclamatii').where('partenerUid','==',currentUser.uid).get();
+    s.docs.forEach(d => { if(!list.some(x => x.id===d.id)) list.push({ id:d.id, ...d.data() }); }); }catch(e){}
   list.sort((a,b) => String(b.created).localeCompare(String(a.created)));
   el.innerHTML = `<div class="card"><h2 style="margin:0 0 12px">Reclamațiile și feedback-ul meu</h2>${!list.length ? '<div class="empty">Nu ai trimis încă nimic.</div>' :
     `<div style="overflow-x:auto"><table><thead><tr><th>Nr.</th><th>Dată</th><th>Tip</th><th>Serie / model</th><th>Categorie</th><th>Status</th><th>Răspuns</th></tr></thead><tbody>
@@ -1893,7 +1904,7 @@ async function rcLoadMine(){
 }
 function loadPartReclamatii(){
   const el = document.getElementById('partReclamatiiContent'); if(!el) return;
-  el.innerHTML = rcPartnerForm(); rcBindPartner(); rcLoadMine();
+  el.innerHTML = rcPartnerForm(false); rcBindPartner(false); rcLoadMine();
 }
 
 // ---------- admin ----------
@@ -1904,7 +1915,9 @@ async function renderReclamatiiAdmin(){
   catch(e){ console.error(e); el.innerHTML = '<div class="card"><div class="empty">Nu s-au putut încărca reclamațiile. Verifică regulile Firestore (colecția reclamatii).</div></div>'; return; }
   RC_LIST.sort((a,b) => String(b.created).localeCompare(String(a.created)));
   const cnt = k => RC_LIST.filter(r => r.status===k).length;
-  el.innerHTML = `<div class="card">
+  el.innerHTML = `<div style="margin-bottom:12px"><button class="btn btn-primary" type="button" id="rcAddBtn">+ Adaugă reclamație</button></div>
+  <div id="rcAddBox" hidden>${rcPartnerForm(true)}</div>
+  <div class="card" id="rcListCard">
     <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:14px">
       <div><h2 style="margin:0">Reclamații și feedback</h2><p style="color:#666;font-size:13px;margin:4px 0 0">${cnt('nou')} noi · ${cnt('trimis')} trimise producătorului · ${cnt('rezolvat')} rezolvate · ${cnt('respins')} respinse</p></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -1919,7 +1932,7 @@ async function renderReclamatiiAdmin(){
       <th><input type="checkbox" id="rcAll" ${f==='nou'?'checked':''} aria-label="Selectează tot"></th><th>Nr. / dată</th><th>Partener</th><th>Serie / model</th><th>Tip / categorie</th><th>Descriere</th><th>Foto</th><th>Status</th><th>Răspuns producător</th></tr></thead><tbody>
       ${list.map(r => `<tr><td><input type="checkbox" class="rcSel" value="${r.id}" ${f==='nou'?'checked':''}></td>
         <td><b>${rcEsc(r.nr)}</b><br>${rcDRo(r.created)}${r.borderou?`<br><span style="color:#666;font-size:11px">${rcEsc(r.borderou)}</span>`:''}</td>
-        <td>${rcEsc(r.partener)}</td>
+        <td>${rcEsc(r.partener)}${r.adaugatDe?`<br><span style="color:#666;font-size:11px">introdus de ${rcEsc(r.adaugatDe)}</span>`:''}</td>
         <td><span style="font-family:ui-monospace,monospace;font-size:11px">${rcEsc(r.serie)}</span><br>${rcEsc(r.model)} ${rcEsc(r.varianta)}${r.dataMontaj?`<br><span style="color:#666;font-size:11px">montat ${rcDRo(r.dataMontaj)}</span>`:''}</td>
         <td>${r.tip==='feedback'?'Feedback':'<b>Reclamație</b>'}${r.gravitate?` · ${rcEsc(r.gravitate)}`:''}<br>${rcEsc(r.categorie)}</td>
         <td style="max-width:260px">${rcEsc(r.descriere)}</td>
@@ -1933,6 +1946,17 @@ async function renderReclamatiiAdmin(){
   };
   document.getElementById('rcF').onchange = draw; draw();
   document.getElementById('rcBord').onclick = rcBorderou;
+  rcBindPartner(true);
+  const addBtn = document.getElementById('rcAddBtn'), addBox = document.getElementById('rcAddBox');
+  addBtn.onclick = () => { addBox.hidden = !addBox.hidden; addBtn.textContent = addBox.hidden ? '+ Adaugă reclamație' : 'Închide formularul'; if(!addBox.hidden) document.getElementById('rcSerie').focus(); };
+  RC_DRAW = draw;
+}
+let RC_DRAW = null;
+// după adăugarea din admin: reîncarcă doar lista, formularul rămâne deschis pentru următoarea
+async function rcAdminReload(){
+  try{ const s = await db.collection('reclamatii').get(); RC_LIST = s.docs.map(d => ({ id:d.id, ...d.data() })); RC_LIST.sort((a,b) => String(b.created).localeCompare(String(a.created))); }catch(e){ console.error(e); return; }
+  const f = document.getElementById('rcF'); if(f) f.value = 'nou';
+  if(RC_DRAW) RC_DRAW();
 }
 async function rcFotos(id){ const s = await db.collection('reclamatiiFoto').where('reclamatieId','==',id).get(); return s.docs.map(d => d.data()).sort((a,b) => a.idx-b.idx); }
 async function rcShowFoto(id){
