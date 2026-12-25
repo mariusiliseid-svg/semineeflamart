@@ -2418,11 +2418,13 @@ function renderStoc(){
     </div>
     <div class="card">
       <h2>Toate unitățile</h2>
-      <table>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px"><input id="stCauta" placeholder="Caută serie, model sau partener (ex.: 655047)" style="flex:1 1 260px">
+        <select id="stStatus"><option value="">Toate</option><option value="custodie">În stoc</option><option value="vandut">Vândute</option></select></div>
+      <table id="stTabel">
         <thead><tr><th>Serie</th><th>Model</th><th>Status</th><th>Unde e</th><th>Import</th><th>Vândută la</th><th></th></tr></thead>
         <tbody>
           ${[...unitati].sort((a,b)=>b.dataImport.localeCompare(a.dataImport)).map(u => `
-            <tr>
+            <tr data-st="${cuEsc(u.status||'')}" data-q="${cuEsc([u.serie,u.model,u.varianta,u.partener,u.showroom].join(' ').toLowerCase())}">
               <td>${u.serie}</td>
               <td>${u.model}${u.varianta?' '+u.varianta:''}</td>
               <td><span class="source-tag source-${u.status==='custodie'?'dealer':'direct'}">${u.status==='custodie'?'Custodie':'Vândută'}</span></td>
@@ -2434,8 +2436,14 @@ function renderStoc(){
           `).join('')}
         </tbody>
       </table>
+      <div id="stNimic" class="empty" hidden>Nicio unitate nu se potrivește. Focarele importate înainte de evidența pe serii nu apar aici.</div>
     </div>
   `;
+  const q = document.getElementById('stCauta'), st = document.getElementById('stStatus');
+  const f = () => { const t = q.value.trim().toLowerCase(); let n = 0;
+    document.querySelectorAll('#stTabel tbody tr').forEach(r => { const ok = (!t || r.dataset.q.includes(t)) && (!st.value || r.dataset.st===st.value); r.style.display = ok ? '' : 'none'; if(ok) n++; });
+    document.getElementById('stNimic').hidden = n > 0; };
+  q.oninput = f; st.onchange = f;
 }
 
 async function approveCerere(id, approve, unitIds){
