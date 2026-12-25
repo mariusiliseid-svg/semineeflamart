@@ -1896,7 +1896,7 @@ function rcBindPartner(admin){
       const L = lookup || await rcLookup(S) || {};
       const now = new Date(), nr = `RC-${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}-${Math.random().toString(36).slice(2,6).toUpperCase()}`;
       const ref = await db.collection('reclamatii').add({
-        nr, tip, serie:S, model:L.model||'', varianta:L.varianta||'', dataMontaj:L.dataMontaj||'', clientJudet:L.judet||'',
+        nr, tip, serie:S, model:L.model||'', varianta:L.varianta||'', dataMontaj:L.dataMontaj||'', clientJudet:L.judet||'', clientNume:L.client||'',
         categorie:[...new Set(probleme.map(x => x.categorie))].join(' + '), gravitate:gravMax, probleme,
         descriere:desc.slice(0,6000), dataConstatare:document.getElementById('rcData').value || rcToday(), nrFoto:rcFiles.length,
         status:'nou', borderou:'', dataTrimitere:'', raspuns:'',
@@ -1962,12 +1962,14 @@ async function renderReclamatiiAdmin(){
         <td>${r.tip==='feedback'?'Feedback':'<b>Reclamație</b>'}${r.gravitate?` · ${rcEsc(r.gravitate)}`:''}<br>${rcEsc(r.categorie)}</td>
         <td style="max-width:280px;white-space:pre-line">${rcEsc(r.descriere)}</td>
         <td>${r.nrFoto?`<button class="btn btn-secondary" type="button" data-rcfoto="${r.id}" style="padding:4px 8px;font-size:12px">${r.nrFoto} foto</button>`:'—'}</td>
-        <td><select data-rcst="${r.id}">${Object.entries(RC_STATUS).map(([k,[t]]) => `<option value="${k}" ${r.status===k?'selected':''}>${t}</option>`).join('')}</select></td>
+        <td><select data-rcst="${r.id}">${Object.entries(RC_STATUS).map(([k,[t]]) => `<option value="${k}" ${r.status===k?'selected':''}>${t}</option>`).join('')}</select>
+          <button class="btn ${r.interventie?'btn-secondary':'btn-primary'}" type="button" data-rcint="${r.id}" style="padding:4px 8px;font-size:12px;margin-top:6px;display:block">${r.interventie?'Intervenție ✓':'+ Intervenție'}</button></td>
         <td><input data-rcr="${r.id}" value="${rcEsc(r.raspuns)}" placeholder="Răspunsul producătorului" style="min-width:160px"></td></tr>`).join('')}</tbody></table></div>`;
     const all = document.getElementById('rcAll'); if(all) all.onchange = () => document.querySelectorAll('.rcSel').forEach(c => c.checked = all.checked);
     document.querySelectorAll('[data-rcst]').forEach(s => s.onchange = async () => { await db.collection('reclamatii').doc(s.dataset.rcst).update({ status:s.value }); const r = RC_LIST.find(x => x.id===s.dataset.rcst); if(r) r.status = s.value; });
     document.querySelectorAll('[data-rcr]').forEach(i => i.onchange = async () => { await db.collection('reclamatii').doc(i.dataset.rcr).update({ raspuns:i.value.slice(0,1000) }); const r = RC_LIST.find(x => x.id===i.dataset.rcr); if(r) r.raspuns = i.value; });
     document.querySelectorAll('[data-rcfoto]').forEach(b => b.onclick = () => rcShowFoto(b.dataset.rcfoto));
+    document.querySelectorAll('[data-rcint]').forEach(b => b.onclick = () => rcInterventie(b.dataset.rcint));
   };
   document.getElementById('rcF').onchange = draw; draw();
   document.getElementById('rcBord').onclick = rcBorderou;
@@ -1986,6 +1988,70 @@ async function rcAdminReload(){
   rcDrawStats();
 }
 
+// ---------- intervenție: ce am constatat, ce am făcut, cauza și concluzia (cu raport PDF pentru client) ----------
+const RC_CAUZE = ['Defect de fabricație','Montaj necorespunzător','Utilizare necorespunzătoare (combustibil, supraîncălzire)','Tiraj / coș de fum','Deteriorare la transport','Uzură normală (consumabile)','În analiză / neconfirmat'];
+const RC_CAUZE_EN = {'Defect de fabricație':'Manufacturing defect','Montaj necorespunzător':'Improper installation','Utilizare necorespunzătoare (combustibil, supraîncălzire)':'Improper use (fuel, overheating)',
+  'Tiraj / coș de fum':'Draft / chimney','Deteriorare la transport':'Transport damage','Uzură normală (consumabile)':'Normal wear (consumables)','În analiză / neconfirmat':'Under analysis / unconfirmed'};
+const RC_SOLUTII = ['Piese înlocuite în garanție','Reglaj / reparație la fața locului','Focar înlocuit','Piese înlocuite contra cost','Recomandări de utilizare, fără înlocuiri','Nesoluționat încă'];
+const RC_SOLUTII_EN = {'Piese înlocuite în garanție':'Parts replaced under warranty','Reglaj / reparație la fața locului':'On-site adjustment / repair','Focar înlocuit':'Unit replaced',
+  'Piese înlocuite contra cost':'Parts replaced at customer cost','Recomandări de utilizare, fără înlocuiri':'Usage advice, no replacement','Nesoluționat încă':'Not yet resolved'};
+function rcInterventie(id){
+  const r = RC_LIST.find(x => x.id===id); if(!r) return;
+  const I = r.interventie || {}, opt = (arr, v) => arr.map(x => `<option ${x===v?'selected':''}>${rcEsc(x)}</option>`).join('');
+  const m = document.createElement('div'); m.className = 'cg-modal'; m.style.display = 'flex';
+  m.innerHTML = `<div class="cg-box" style="max-width:720px;max-height:92vh;overflow:auto">
+    <h2 style="margin:0 0 2px">Intervenție · ${rcEsc(r.nr)}</h2>
+    <p style="color:#666;font-size:13px;margin:0 0 14px">${rcEsc(r.serie)} · ${rcEsc(r.model)} ${rcEsc(r.varianta)} · ${rcEsc(r.partener)}</p>
+    <div class="field-row"><div class="field"><label>Data intervenției</label><input id="riData" type="date" value="${rcEsc(I.data||rcToday())}"></div>
+      <div class="field"><label>Cine a intervenit</label><input id="riTeh" value="${rcEsc(I.tehnician||currentUser.name||'')}"></div></div>
+    <div class="field"><label>Ce am constatat</label><textarea id="riConst" rows="3" placeholder="Ex.: geamul era montat prea strâns în ramă, garnitura strivită pe latura de jos; vopseaua plăcuțelor ușii se exfoliază.">${rcEsc(I.constatare||'')}</textarea></div>
+    <div class="field"><label>Ce am făcut</label><textarea id="riLucr" rows="3" placeholder="Ex.: am înlocuit geamul și garnitura, am reglat strângerea ramei, am demontat plăcuțele pentru înlocuire.">${rcEsc(I.lucrari||'')}</textarea></div>
+    <div class="field-row"><div class="field"><label>Cauza probabilă</label><select id="riCauza">${opt(RC_CAUZE, I.cauza||'În analiză / neconfirmat')}</select></div>
+      <div class="field"><label>Cum s-a soluționat</label><select id="riSol">${opt(RC_SOLUTII, I.solutie||'Piese înlocuite în garanție')}</select></div></div>
+    <div class="field"><label>Concluzia preliminară</label><textarea id="riConc" rows="2" placeholder="Ex.: tensiune în geam din cauza strângerii excesive la fabricație; transmis producătorului pentru verificarea lotului.">${rcEsc(I.concluzie||'')}</textarea></div>
+    <div class="field"><label>Piese folosite din stocul tău, de recuperat de la producător</label><textarea id="riPiese" rows="2" placeholder="Ex.: geam 660×460 luat de pe focarul 7050 din showroom; garnitură geam 2 m.">${rcEsc(I.pieseRecuperat||'')}</textarea></div>
+    <div class="field" style="max-width:280px"><label>Recuperare de la producător</label><select id="riRecSt"><option value="">Nu e cazul</option><option value="de_recuperat" ${I.recuperare==='de_recuperat'?'selected':''}>De recuperat</option><option value="recuperat" ${I.recuperare==='recuperat'?'selected':''}>Recuperat</option></select></div>
+    <div class="field"><label>Recomandări pentru client (opțional)</label><textarea id="riRec" rows="2" placeholder="Ex.: folosiți doar lemn uscat, sub 20% umiditate; nu supraîncărcați focarul.">${rcEsc(I.recomandari||'')}</textarea></div>
+    <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:0 0 12px"><input type="checkbox" id="riRez" ${r.status==='rezolvat'?'checked':''}> Marchează reclamația ca rezolvată</label>
+    <div id="riOut"></div>
+    <div class="cg-acts" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+      <button class="btn btn-secondary" type="button" id="riClose">Închide</button>
+      <button class="btn btn-secondary" type="button" id="riPdf">Raport PDF pentru client</button>
+      <button class="btn btn-primary" type="button" id="riSave">Salvează intervenția</button></div></div>`;
+  document.body.append(m);
+  const read = () => ({ data:m.querySelector('#riData').value, tehnician:m.querySelector('#riTeh').value.trim().slice(0,120), constatare:m.querySelector('#riConst').value.trim().slice(0,3000),
+    lucrari:m.querySelector('#riLucr').value.trim().slice(0,3000), cauza:m.querySelector('#riCauza').value, solutie:m.querySelector('#riSol').value,
+    concluzie:m.querySelector('#riConc').value.trim().slice(0,2000), recomandari:m.querySelector('#riRec').value.trim().slice(0,2000),
+    pieseRecuperat:m.querySelector('#riPiese').value.trim().slice(0,1000), recuperare:m.querySelector('#riRecSt').value || (m.querySelector('#riPiese').value.trim() ? 'de_recuperat' : '') });
+  const save = async () => { const I2 = read(); if(I2.constatare.length < 5 && I2.lucrari.length < 5){ m.querySelector('#riOut').innerHTML = '<div class="rc-info bad">Scrie ce ai constatat sau ce ai făcut.</div>'; return false; }
+    const upd = { interventie:{ ...I2, salvatDe:currentUser.name||'', salvat:new Date().toISOString() } }; if(m.querySelector('#riRez').checked) upd.status = 'rezolvat';
+    try{ await db.collection('reclamatii').doc(id).update(upd); Object.assign(r, upd); return true; }
+    catch(e){ console.error(e); m.querySelector('#riOut').innerHTML = '<div class="rc-info bad">Nu s-a putut salva. Verifică internetul.</div>'; return false; } };
+  m.querySelector('#riClose').onclick = () => m.remove();
+  m.querySelector('#riSave').onclick = async () => { if(await save()){ m.remove(); if(RC_DRAW) RC_DRAW(); rcDrawStats(); } };
+  m.querySelector('#riPdf').onclick = async () => { if(!(await save())) return; if(RC_DRAW) RC_DRAW(); rcDrawStats(); await rcInterventiePdf(r); };
+}
+async function rcInterventiePdf(r){
+  const I = r.interventie || {}; let client = r.clientNume || '', judet = r.clientJudet || '', adresa = '';
+  try{ const g = await db.collection('garantii').where('serie','==',String(r.serie||'').toUpperCase()).limit(1).get();
+    if(!g.empty){ const d = g.docs[0].data(); client = client || d.clientNume || ''; judet = judet || d.judet || ''; adresa = d.adresa || ''; } }catch(e){}
+  const pr = rcProbsOf(r), sec = (t, body) => body ? `<div style="margin:0 0 14px"><div style="font-size:12px;font-weight:700;color:#8a2b3d;margin:0 0 4px">${t}</div><div style="font-size:13px;line-height:1.55;white-space:pre-line">${rcEsc(body)}</div></div>` : '';
+  const html = `<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #8a2b3d;padding:0 0 12px;margin:0 0 18px"><img src="img/bokar-logo.png" style="height:34px" alt="BOKAR"><div style="text-align:right;font-size:12px;color:#555">Flamart · importator BOKAR în România<br>0757 355 813 · contact@flamart.ro</div></div>
+    <div style="margin:0 0 16px"><h1 style="margin:0;font-size:22px">Raport de intervenție</h1><div style="font-size:13px;color:#555">Reclamația ${rcEsc(r.nr)} · intervenție din ${rcDRo(I.data)}</div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 20px;font-size:13px;background:#f7f2ef;border-radius:6px;padding:12px 14px;margin:0 0 16px">
+      <div><b>Client:</b> ${rcEsc(client)||'—'}</div><div><b>Localitate / județ:</b> ${rcEsc([adresa, judet].filter(Boolean).join(', '))||'—'}</div>
+      <div><b>Focar:</b> BOKAR ${rcEsc(r.model)} ${rcEsc(r.varianta)}</div><div><b>Serie:</b> ${rcEsc(r.serie)}</div>
+      <div><b>Data montajului:</b> ${rcDRo(r.dataMontaj)}</div><div><b>Intervenția a fost făcută de:</b> ${rcEsc(I.tehnician)||'—'}</div></div>
+    <div style="margin:0 0 14px"><div style="font-size:12px;font-weight:700;color:#8a2b3d;margin:0 0 4px">Problema semnalată</div>
+      ${pr.map((x,i) => `<div style="font-size:13px;line-height:1.5;margin:0 0 3px">${pr.length>1?`${i+1}. `:''}<b>${rcEsc(x.categorie)}</b>: ${rcEsc(x.descriere)}</div>`).join('')}</div>
+    ${sec('Ce am constatat', I.constatare)}${sec('Ce am făcut', I.lucrari)}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 14px"><div style="border:1px solid #ddd;border-radius:6px;padding:10px 12px"><div style="font-size:12px;color:#555">Cauza probabilă</div><b style="font-size:13.5px">${rcEsc(I.cauza)}</b></div>
+      <div style="border:1px solid #ddd;border-radius:6px;padding:10px 12px"><div style="font-size:12px;color:#555">Soluționare</div><b style="font-size:13.5px">${rcEsc(I.solutie)}</b></div></div>
+    ${sec('Concluzie preliminară', I.concluzie)}${sec('Recomandări', I.recomandari)}
+    <div style="font-size:11.5px;color:#666;border-top:1px solid #ddd;padding:10px 0 0;margin:18px 0 0">Concluzia este preliminară și se poate completa după analiza producătorului. Pentru întrebări ne găsiți la 0757 355 813. Garanția focarului este de 5 ani; consumabilele (geam, garnituri) nu sunt acoperite decât pentru defecte de fabricație.</div>`;
+  await cuMakePdf({ _html:html, _name:`Raport-interventie-${r.nr}.pdf` });
+}
+
 // ---------- statistici: pe categorie de defect, pe lot de fabricație și pe model ----------
 // Lotul = luna de fabricație din serie (BOKAR-AAAA-LLZZ-…). Baza de calcul = focarele importate (unități cu serie).
 const rcLot = serie => { const p = parseSerie(String(serie||'')); return p ? p.dataFabricatie.slice(0,7) : ''; };
@@ -2000,8 +2066,17 @@ function rcStatsData(an){
     probs.forEach(x => { const k = x[key]; const o = g[k] || (g[k] = { k, n:0, serii:new Set(), mare:0, inloc:0, cat:{} });
       o.n++; o.serii.add(x.serie); if(x.gravitate==='mare') o.mare++; if(x.inlocuit) o.inloc++; o.cat[x.categorie] = (o.cat[x.categorie]||0)+1; });
     return Object.values(g).sort((a,b) => b.n-a.n); };
+  // vechimea la data constatării, față de data montajului din garanție
+  const VB = ['Sub 1 an','1–2 ani','2–3 ani','3–5 ani','Peste 5 ani','Fără dată de montaj'];
+  const vech = r => { if(!r.dataMontaj) return VB[5]; const y = (new Date(r.dataConstatare||r.created) - new Date(r.dataMontaj)) / 31557600000;
+    return y < 1 ? VB[0] : y < 2 ? VB[1] : y < 3 ? VB[2] : y < 5 ? VB[3] : VB[4]; };
+  probs.forEach(x => x.vech = vech(x.r));
+  const cnt = (list, f) => { const g = {}; list.forEach(x => { const k = f(x); if(k) g[k] = (g[k]||0)+1; }); return g; };
+  const vg = {}; recl.forEach(r => { const k = vech(r); const o = vg[k] || (vg[k] = { k, n:0, cat:{} }); o.n++; rcProbsOf(r).forEach(x => o.cat[x.categorie] = (o.cat[x.categorie]||0)+1); });
+  const cuInt = recl.filter(r => r.interventie);
   return { recl, probs, units, unitLot, unitModel, cat:group('categorie'), lot:group('lot').sort((a,b) => String(b.k).localeCompare(String(a.k))), model:group('model'),
-    serii:new Set(probs.map(x => x.serie)) };
+    serii:new Set(probs.map(x => x.serie)), vech:VB.map(k => vg[k]).filter(Boolean), cuInt,
+    cauze:Object.entries(cnt(cuInt, r => r.interventie.cauza)).sort((a,b) => b[1]-a[1]), solutii:Object.entries(cnt(cuInt, r => r.interventie.solutie)).sort((a,b) => b[1]-a[1]) };
 }
 function rcDrawStats(){
   const el = document.getElementById('rcStats'); if(!el) return;
@@ -2019,7 +2094,8 @@ function rcDrawStats(){
     ${!D.probs.length ? '<div class="empty">Nu sunt reclamații în perioada aleasă.</div>' : `
     <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px">
       ${kpi(D.recl.length,'reclamații')}${kpi(D.probs.length,'probleme raportate')}${kpi(D.serii.size,'focare afectate')}
-      ${kpi(pct(D.serii.size, D.units.length),'din focarele importate')}${kpi(D.probs.filter(x => x.inlocuit).length,'piese înlocuite')}</div>
+      ${kpi(pct(D.serii.size, D.units.length),'din focarele importate')}${kpi(D.probs.filter(x => x.inlocuit).length,'piese înlocuite')}
+      ${kpi(D.recl.filter(r => (r.interventie||{}).recuperare==='de_recuperat').length,'cu piese de recuperat de la producător')}</div>
     <h3 style="margin:0 0 8px;font-size:15px">Pe categorie de defect</h3>
     <div style="overflow-x:auto"><table><thead><tr><th>Categorie</th><th style="width:28%"></th><th>Probleme</th><th>% din probleme</th><th>Focare</th><th>Gravitate mare</th><th>Piese înlocuite</th></tr></thead><tbody>
       ${D.cat.map(o => `<tr><td><b>${rcEsc(o.k)}</b></td><td>${bar(o.n, maxC)}</td><td>${o.n}</td><td>${pct(o.n, D.probs.length)}</td><td>${o.serii.size}</td><td>${o.mare||'—'}</td><td>${o.inloc||'—'}</td></tr>`).join('')}</tbody></table></div>
@@ -2029,6 +2105,15 @@ function rcDrawStats(){
     <h3 style="margin:18px 0 8px;font-size:15px">Pe model</h3>
     <div style="overflow-x:auto"><table><thead><tr><th>Model</th><th>Focare importate</th><th>Focare cu probleme</th><th>Rată</th><th>Probleme</th><th>Categorii principale</th></tr></thead><tbody>
       ${D.model.map(o => `<tr><td><b>${rcEsc(o.k)}</b></td><td>${D.unitModel[o.k]||'—'}</td><td>${o.serii.size}</td><td>${pct(o.serii.size, D.unitModel[o.k])}</td><td>${o.n}</td><td>${top(o)}</td></tr>`).join('')}</tbody></table></div>
+    <h3 style="margin:18px 0 8px;font-size:15px">După vechimea în funcționare</h3>
+    <div style="overflow-x:auto"><table><thead><tr><th>Vechime la constatare</th><th>Reclamații</th><th>% din reclamații</th><th>Categorii principale</th></tr></thead><tbody>
+      ${D.vech.map(o => `<tr><td><b>${o.k}</b></td><td>${o.n}</td><td>${pct(o.n, D.recl.length)}</td><td>${top(o)}</td></tr>`).join('')}</tbody></table></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:18px">
+      <div><h3 style="margin:0 0 8px;font-size:15px">Cauza probabilă</h3>${!D.cauze.length ? '<div class="empty">Nicio intervenție completată.</div>' :
+        `<table><tbody>${D.cauze.map(([k,n]) => `<tr><td>${rcEsc(k)}</td><td style="text-align:right"><b>${n}</b> · ${pct(n, D.cuInt.length)}</td></tr>`).join('')}</tbody></table>`}</div>
+      <div><h3 style="margin:0 0 8px;font-size:15px">Cum s-au soluționat</h3>${!D.solutii.length ? '<div class="empty">Nicio intervenție completată.</div>' :
+        `<table><tbody>${D.solutii.map(([k,n]) => `<tr><td>${rcEsc(k)}</td><td style="text-align:right"><b>${n}</b> · ${pct(n, D.cuInt.length)}</td></tr>`).join('')}</tbody></table>`}</div></div>
+    <p style="color:#666;font-size:12px;margin:12px 0 0">Intervenții completate: ${D.cuInt.length} din ${D.recl.length} reclamații. Vechimea se calculează de la data montajului din garanție până la data constatării.</p>
     <p style="color:#666;font-size:12px;margin:12px 0 0">Rata = focare cu cel puțin o reclamație, din focarele importate cu serie în același lot sau model. Pentru o reclamație cu mai multe probleme, fiecare problemă se numără la categoria ei.</p>`}`;
   document.getElementById('rcStAn').onchange = e => { el.dataset.an = e.target.value; rcDrawStats(); };
   document.getElementById('rcStXls').onclick = () => rcStatsXls(an);
@@ -2048,9 +2133,21 @@ async function rcStatsXls(an){
     'Categorii / Categories':Object.entries(o.cat).sort((a,b) => b[1]-a[1]).map(([c,n]) => `${RC_CAT_EN[c]||c} (${n})`).join(', ') }));
   add(grp(D.lot, D.unitLot, 'Lot (an-lună fabricație / production month)'), 'Loturi', [30,22,24,14,14,60]);
   add(grp(D.model, D.unitModel, 'Model'), 'Modele', [22,22,24,14,14,60]);
-  add(D.probs.map(x => ({ 'Nr. / No.':x.r.nr, 'Serie / Serial no.':x.serie, 'Model':x.model, 'Lot':x.lot, 'Data / Date':rcDRo(x.r.dataConstatare||x.r.created),
-    'Categorie / Category':`${x.categorie} / ${RC_CAT_EN[x.categorie]||''}`, 'Gravitate / Severity':({mica:'Minor',medie:'Medium',mare:'Major'})[x.gravitate]||'',
-    'Piesă înlocuită / Part replaced':x.inlocuit ? 'Da / Yes' : 'Nu / No', 'Descriere / Description':x.descriere })), 'Detaliu', [20,30,16,10,12,40,10,14,70]);
+  const VEN = {'Sub 1 an':'Under 1 year','1–2 ani':'1–2 years','2–3 ani':'2–3 years','3–5 ani':'3–5 years','Peste 5 ani':'Over 5 years','Fără dată de montaj':'No installation date'};
+  add(D.vech.map(o => ({ 'Vechime / Age in use':`${o.k} / ${VEN[o.k]||''}`, 'Reclamații / Claims':o.n, '% din reclamații / % of claims':r1(o.n/D.recl.length*100),
+    'Categorii / Categories':Object.entries(o.cat).sort((a,b) => b[1]-a[1]).map(([c,n]) => `${RC_CAT_EN[c]||c} (${n})`).join(', ') })), 'Vechime', [36,16,24,60]);
+  if(D.cuInt.length){
+    add(D.cauze.map(([k,n]) => ({ 'Cauza probabilă / Probable cause':`${k} / ${RC_CAUZE_EN[k]||''}`, 'Cazuri / Cases':n, '% din intervenții / % of interventions':r1(n/D.cuInt.length*100) })), 'Cauze', [70,12,26]);
+    add(D.solutii.map(([k,n]) => ({ 'Soluționare / Resolution':`${k} / ${RC_SOLUTII_EN[k]||''}`, 'Cazuri / Cases':n, '% din intervenții / % of interventions':r1(n/D.cuInt.length*100) })), 'Solutii', [70,12,26]);
+  }
+  const rec = D.recl.filter(r => (r.interventie||{}).pieseRecuperat);
+  if(rec.length) add(rec.map(r => ({ 'Nr. / No.':r.nr, 'Serie / Serial no.':r.serie, 'Model':`${r.model||''} ${r.varianta||''}`.trim(), 'Data intervenției / Intervention date':rcDRo(r.interventie.data),
+    'Piese folosite din stocul importatorului / Parts used from importer stock':r.interventie.pieseRecuperat, 'Stare / Status':r.interventie.recuperare==='recuperat' ? 'Recuperat / Received' : 'De înlocuit / To be replaced' })), 'Piese de recuperat', [20,30,16,14,70,24]);
+  add(D.probs.map(x => { const I = x.r.interventie || {}; return { 'Nr. / No.':x.r.nr, 'Serie / Serial no.':x.serie, 'Model':x.model, 'Lot':x.lot, 'Data / Date':rcDRo(x.r.dataConstatare||x.r.created),
+    'Vechime / Age':VEN[x.vech]||'', 'Categorie / Category':`${x.categorie} / ${RC_CAT_EN[x.categorie]||''}`, 'Gravitate / Severity':({mica:'Minor',medie:'Medium',mare:'Major'})[x.gravitate]||'',
+    'Piesă înlocuită / Part replaced':x.inlocuit ? 'Da / Yes' : 'Nu / No', 'Descriere / Description':x.descriere,
+    'Constatare / Findings':I.constatare||'', 'Lucrări / Work done':I.lucrari||'', 'Cauza / Cause':I.cauza ? `${I.cauza} / ${RC_CAUZE_EN[I.cauza]||''}` : '',
+    'Soluționare / Resolution':I.solutie ? `${I.solutie} / ${RC_SOLUTII_EN[I.solutie]||''}` : '', 'Concluzie / Conclusion':I.concluzie||'' }; }), 'Detaliu', [20,30,16,10,12,14,40,10,14,60,50,50,36,36,50]);
   XLSX.writeFile(wb, `BOKAR-raport-defecte-${an || 'toti-anii'}.xlsx`);
 }
 async function rcFotos(id){ const s = await db.collection('reclamatiiFoto').where('reclamatieId','==',id).get(); return s.docs.map(d => d.data()).sort((a,b) => a.idx-b.idx); }
@@ -2083,10 +2180,14 @@ async function rcBorderou(){
         'Data constatării / Date found':rcDRo(r.dataConstatare), 'Categorie / Category':`${x.categorie} / ${RC_CAT_EN[x.categorie]||''}`,
         'Gravitate / Severity':({mica:'Mică / Minor',medie:'Medie / Medium',mare:'Mare / Major'})[x.gravitate]||'', 'Descriere / Description':x.descriere,
         'Piesă înlocuită / Part replaced':x.inlocuit ? 'Da / Yes' : 'Nu / No',
-        'Județ client / Region':r.clientJudet||'', 'Partener / Dealer':r.partener, 'Poze / Photos':names.join(', ') }));
+        'Județ client / Region':r.clientJudet||'', 'Partener / Dealer':r.partener, 'Poze / Photos':names.join(', '),
+        'Data intervenției / Intervention date':rcDRo((r.interventie||{}).data), 'Constatare / Findings':(r.interventie||{}).constatare||'', 'Lucrări efectuate / Work done':(r.interventie||{}).lucrari||'',
+        'Cauza probabilă / Probable cause':(r.interventie||{}).cauza ? `${r.interventie.cauza} / ${RC_CAUZE_EN[r.interventie.cauza]||''}` : '',
+        'Soluționare / Resolution':(r.interventie||{}).solutie ? `${r.interventie.solutie} / ${RC_SOLUTII_EN[r.interventie.solutie]||''}` : '',
+        'Concluzie preliminară / Preliminary conclusion':(r.interventie||{}).concluzie||'', 'Piese de înlocuit de producător / Parts to be replaced by manufacturer':(r.interventie||{}).pieseRecuperat||'' }));
     }
     const ws = XLSX.utils.json_to_sheet(rows);
-    ws['!cols'] = [{wch:22},{wch:11},{wch:18},{wch:30},{wch:18},{wch:14},{wch:14},{wch:38},{wch:16},{wch:60},{wch:14},{wch:14},{wch:22},{wch:40}];
+    ws['!cols'] = [{wch:22},{wch:11},{wch:18},{wch:30},{wch:18},{wch:14},{wch:14},{wch:38},{wch:16},{wch:60},{wch:14},{wch:14},{wch:22},{wch:40},{wch:14},{wch:50},{wch:50},{wch:36},{wch:36},{wch:50},{wch:50}];
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Borderou');
     const info = XLSX.utils.aoa_to_sheet([[`BOKAR România — ${bnr}`],[`Importator / Importer: Flamart`],[`Data / Date: ${rcDRo(rcToday())}`],[`Înregistrări / Records: ${sel.length}`]]);
     XLSX.utils.book_append_sheet(wb, info, 'Info');
