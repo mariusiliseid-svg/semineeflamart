@@ -709,10 +709,10 @@ function renderOfferSheet(){
   const r3 = data.d3 ? row('Proiect 3D al șemineului','vedeți cum va arăta înainte să începem', Number(data.d3v)>0?'cadou, în valoare de '+oInt(Number(data.d3v))+' lei':'cadou') : '';
   const head = `<div class="o-h"><img src="${LOGO_ALB}" alt="Flamart"><div><b>${esc((data.intocmitNume||'').toLowerCase().replace(/(^|\s)\S/g,x=>x.toUpperCase()))}</b>, specialist șeminee<br>${esc((data.intocmitTelefon||'').replace(/^(\d{4})(\d{3})(\d{3})$/,'$1 $2 $3'))} · contact@flamart.ro</div></div>`;
   const foot = `<p class="o-f">${esc(pr.denumire)} · ${esc(pr.cui)} · ${esc(pr.adresa)}</p>`;
-  const DN = {t:'Transport', c:'Cazare', m:'Masă'}, ech = Math.max(1,Math.round(Number(d.oameni)||1));
+  const DN = {t:'Transport', c:'Cazare', m:'Diurnă'}, ech = Math.max(1,Math.round(Number(d.oameni)||1));
   const how = p => p.dep==='t' ? `${fmtNum(p.cantitate)} km${Number(d.km)>DEP.zilnic?' dus-întors':''} × ${DEP.km} lei` : p.dep==='c' ? `${p.cantitate} ${p.cantitate==1?'noapte':'nopți'} × ${DEP.noapte} lei` : `${d.zile} zile × ${ech} oameni × ${DEP.masa} lei`;
-  const sc = dep.filter(p=>p.dep!=='t');
-  const scTxt = sc.length ? 'Dacă asigurați dumneavoastră '+sc.map((p,i)=>(p.dep==='c'?'cazarea':'masa')+', scădem '+(i?'încă ':'')+oInt(val(p))+' lei').join('. Dacă asigurați și ')+'.' : '';
+  const sc = dep.filter(p=>p.dep==='c');
+  const scTxt = sc.length ? 'Dacă asigurați dumneavoastră '+'cazarea, scădem '+oInt(val(sc[0]))+' lei.' : '';
   const bullets = [data.casa!==undefined?'Protejarea zonei de lucru':'Protejarea pardoselii și a mobilierului', ...(quickHas('cos-de-fum')?['Montajul coșului de fum']:[]), 'Poziționarea și racordarea focarului','Izolația și distanțele de siguranță la foc','Construcția măștii șemineului','Montajul placării și al detaliilor','Proba de foc și explicarea utilizării','Curățenia la final'];
   const half = Math.ceil(bullets.length/2), focOn = lab.some(p=>/șemineu/i.test(p.denumire));
   const depSum = dep.reduce((x,p)=>x+val(p),0);
@@ -742,10 +742,10 @@ function renderOfferSheet(){
     <table class="o-tb"><tr><th>Ce plătiți</th><th>Tarif</th><th>Calculul pentru lucrarea dumneavoastră</th><th>Sumă</th></tr>
     ${dep.map(p=>`<tr><td><b>${DN[p.dep]}</b><br><i>${p.dep==='t'?'combustibil, uzură, întreținere':p.dep==='c'?'pentru toată echipa':'pentru fiecare om'}</i></td><td>${p.dep==='t'?DEP.km+' lei pe km':p.dep==='c'?DEP.noapte+' lei pe noapte':DEP.masa+' lei pe zi'}</td><td>${how(p)}</td><td><b>${oInt(val(p))} lei</b></td></tr>`).join('')}</table>
     ${data.dep?`<p class="o-n"><b>Livrarea materialelor nu se plătește separat.</b> Ajung la dumneavoastră fără cost de transport în plus, fie că le aducem noi, fie că vin direct de la furnizor.</p>`:''}
-    <h3>În funcție de distanță</h3><table class="o-tb" style="margin-top:2mm">${[['Până la '+DEP.inclus+' km de Bacău','deplasarea este inclusă'],[(DEP.inclus+1)+'–'+DEP.zilnic+' km','venim zilnic, plătiți doar transportul'],['Peste '+DEP.zilnic+' km','un singur drum dus-întors, cazare și masă'],['Peste '+DEP.departe+' km','la fel, plus o noapte de cazare pentru drum']].map(x=>`<tr><td><b>${x[0]}</b></td><td>${x[1]}</td></tr>`).join('')}</table>
+    <h3>În funcție de distanță</h3><table class="o-tb" style="margin-top:2mm">${[['Până la '+DEP.inclus+' km de Bacău','deplasarea este inclusă'],[(DEP.inclus+1)+'–'+DEP.zilnic+' km','venim zilnic, plătiți doar transportul'],['Peste '+DEP.zilnic+' km','un singur drum dus-întors, cazare și diurnă'],['Peste '+DEP.departe+' km','la fel, plus o noapte de cazare pentru drum']].map(x=>`<tr><td><b>${x[0]}</b></td><td>${x[1]}</td></tr>`).join('')}</table>
     ${data.viz==='nu'&&vizSum()>0?`<h3>Vizita pentru măsurători</h3><p>Pentru lucrarea dumneavoastră, vizita costă <b>${oInt(vizSum())} lei cu TVA</b>. <b>Dacă semnăm contractul, suma se scade integral din valoarea lucrării.</b></p>
       <p class="o-f">Tarife pe zone, cu TVA: ${VIZITA.map((x,i)=>(i===0?'până la '+x[0]+' km':x[0]===Infinity?'peste '+VIZITA[i-1][0]+' km':(VIZITA[i-1][0]+1)+'–'+x[0]+' km')+' '+(x[1]?oInt(x[1])+' lei':'gratuit')).join(', ')}.</p>`:''}
-    ${sc.length?`<h3>Puteți reduce costul deplasării</h3><p>Ce ne asigurați dumneavoastră, cazarea sau masa, scoatem din ofertă la valoarea calculată. Pentru cazare avem nevoie de o cameră cu câte un pat de om, căldură și duș, pe toată durata lucrării. Ne spuneți înainte de semnare și refacem totalul.</p>`:''}
+    ${sc.length?`<h3>Puteți reduce costul deplasării</h3><p>Dacă ne asigurați dumneavoastră cazarea, o scoatem din ofertă la valoarea calculată. Avem nevoie de o cameră cu câte un pat de om, căldură și duș, pe toată durata lucrării. Ne spuneți înainte de semnare și refacem totalul.</p>`:''}
     <p class="o-f">Sume în lei.${t2} Dacă lucrarea durează mai puțin sau mai mult, recalculăm înainte de semnare cu aceleași tarife.</p>${extra}</div>` : '';
   // pagina care explică prețul montajului
   const lp = lab.find(p=>p.lucr), sps = lab.filter(p=>p.supl); let pw = '';
@@ -1667,7 +1667,7 @@ function applyDep(){
   const want = [
     ['t', 'Transport dus-întors Bacău'+(loc?' – '+loc:''), r.kmTot, 'km', pret(DEP.km)],
     ['c', 'Cazare echipă', r.nopti, 'nopți', pret(DEP.noapte)],
-    ['m', 'Masă echipă (zile × oameni)', r.mese, 'zile-om', pret(DEP.masa)]
+    ['m', 'Diurnă echipă (zile × oameni)', r.mese, 'zile-om', pret(DEP.masa)]
   ].filter(x=>x[2]>0);
   const old = c.produse.filter(p=>p.dep);
   c.produse = c.produse.filter(p=>!p.dep).concat(want.map(([dep,denumire,cantitate,um,pr])=>
@@ -1725,7 +1725,7 @@ function depHtml(){
       <div class="w-f"><label>Oameni</label><input type="number" inputmode="numeric" data-b="dep||oameni" value="${esc(d.oameni)}"></div>
     </div>
     <label class="w-switch"><input type="checkbox" data-b="dep||cazareClient" ${d.cazareClient?'checked':''}><span></span> Clientul asigură cazarea</label>
-    <label class="w-switch"><input type="checkbox" data-b="dep||masaClient" ${d.masaClient?'checked':''}><span></span> Clientul asigură masa</label>
+    <label class="w-switch"><input type="checkbox" data-b="dep||masaClient" ${d.masaClient?'checked':''}><span></span> Clientul oferă singur și masa (scade diurna)</label>
     <div class="w-note" id="depRez"></div>
   </div>`;
 }
