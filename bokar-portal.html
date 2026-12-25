@@ -1814,6 +1814,8 @@ async function rcLookup(serie){
     const u = await db.collection('unitati').where('serie','==',S).limit(1).get();
     if(!u.empty){ const d = u.docs[0].data(); return { ...fara, model:d.model||'', varianta:d.varianta||'', partener:d.partener||'', sursa:'stoc' }; }
   }catch(e){}
+  const vd = (typeof CACHE!=='undefined' && CACHE.vanzariDirecte||[]).find(v => [v.serie, ...(v.serii||[])].some(x => String(x||'').toUpperCase()===S));
+  if(vd) return { ...fara, model:vd.model||'', varianta:vd.varianta||'', client:vd.client||'', judet:vd.judet||'', partener:vd.comisionPartener||'', sursa:'vânzare directă' };
   const dc = (typeof CACHE!=='undefined' && CACHE.dealeriComenzi||[]).find(c => (c.serii||[]).some(x => String(x).toUpperCase()===S));
   if(dc) return { ...fara, model:dc.model||'', varianta:dc.varianta||'', partener:dc.dealer||'', sursa:'comandă' };
   try{
@@ -1849,6 +1851,7 @@ function rcPartnerSerii(uid){
   (CACHE.garantii||[]).filter(g => g.inregistratDe===nume).forEach(g => add(g.serie, 'garanție', `${g.model||''} ${g.varianta||''}`.trim()));
   [...(CACHE.dealeriComenzi||[]), ...(CACHE.vanzariCustodie||[])].filter(mine).forEach(c => (c.serii||[]).forEach(x => add(x, 'cumpărat')));
   U.filter(u => u.partener===nume && u.serie).forEach(u => add(u.serie, u.status==='custodie' ? 'în custodie' : 'cumpărat'));
+  (CACHE.vanzariDirecte||[]).filter(v => v.comisionPartener===nume).forEach(v => [v.serie, ...(v.serii||[])].forEach(x => add(x, 'vândut prin el, cu comision', `${v.model||''} ${v.varianta||''}`.trim())));
   (CACHE.custodii||[]).filter(c => c.dealerUid===uid && c.status!=='ciorna' && c.tip!=='comision').forEach(c => (c.prods||[]).forEach(p => { const u = U.find(x => x.id===p.unitId);
     const sr = u ? u.serie : p.s; if(sr) add(sr, (p.stare||'expus')==='expus' && c.status==='activ' ? 'în custodie' : 'din custodie', u ? '' : String(p.m||'').replace(/^Focar BOKAR\s*/,'')); }));
   return [...map.values()].sort((a,b) => a.serie.localeCompare(b.serie));
@@ -1915,7 +1918,7 @@ function rcBindPartner(admin){
     const sp = document.getElementById('rcPart'), pw = document.getElementById('rcSerPickWrap'), pk = document.getElementById('rcSerPick');
     sp.onchange = () => { const L = sp.value ? rcPartnerSerii(sp.value) : [];
       pw.hidden = !sp.value;
-      pk.innerHTML = !L.length ? '<option value="">Nicio serie găsită: scrie seria mai jos</option>'
+      pk.innerHTML = !L.length ? '<option value="">Nicio serie salvată pe acest partener: scrie seria mai jos</option>'
         : `<option value="">Alege seria (${L.length})</option>` + L.map(x => `<option value="${rcEsc(x.serie)}">${rcEsc(x.serie)}${x.model?` · ${rcEsc(x.model)}`:''} · ${x.sursa}</option>`).join(''); };
     pk.onchange = () => { if(!pk.value) return; serie.value = pk.value; serie.oninput(); };
   } else {
