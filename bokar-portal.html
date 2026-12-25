@@ -1804,9 +1804,22 @@ async function rcLookup(serie){
   try{
     const g = await db.collection('garantii').where('serie','==',S).limit(1).get();
     if(!g.empty){ const d = g.docs[0].data(); return { model:d.model||'', varianta:d.varianta||'', dataMontaj:d.dataMontaj||'', client:d.clientNume||'', judet:d.judet||'', partener:(d.inregistratDe && d.inregistratDe!=='Admin') ? d.inregistratDe : '', sursa:'garanție' }; }
+  }catch(e){ console.warn('rcLookup garantii', e); }
+  // fără garanție înregistrată: seria tot trebuie găsită (stoc, comenzi, custodii, focarele partenerului)
+  const fara = { dataMontaj:'', client:'', judet:'', faraGarantie:true };
+  const mine = (RC_MYSERII||[]).find(x => x.serie===S); if(mine) return { ...fara, model:mine.model, varianta:'', sursa:mine.sursa };
+  const cu = (typeof CACHE!=='undefined' && CACHE.unitati||[]).find(u => String(u.serie||'').toUpperCase()===S);
+  if(cu) return { ...fara, model:cu.model||'', varianta:cu.varianta||'', partener:cu.partener||'', sursa:'stoc' };
+  try{
     const u = await db.collection('unitati').where('serie','==',S).limit(1).get();
-    if(!u.empty){ const d = u.docs[0].data(); return { model:d.model||'', varianta:d.varianta||'', dataMontaj:'', client:'', judet:'', sursa:'stoc' }; }
-  }catch(e){ console.error('rcLookup', e); }
+    if(!u.empty){ const d = u.docs[0].data(); return { ...fara, model:d.model||'', varianta:d.varianta||'', partener:d.partener||'', sursa:'stoc' }; }
+  }catch(e){}
+  const dc = (typeof CACHE!=='undefined' && CACHE.dealeriComenzi||[]).find(c => (c.serii||[]).some(x => String(x).toUpperCase()===S));
+  if(dc) return { ...fara, model:dc.model||'', varianta:dc.varianta||'', partener:dc.dealer||'', sursa:'comandă' };
+  try{
+    const c = await db.collection('dealeriComenzi').where('serii','array-contains',S).limit(1).get();
+    if(!c.empty){ const d = c.docs[0].data(); return { ...fara, model:d.model||'', varianta:d.varianta||'', partener:d.dealer||'', sursa:'comandă' }; }
+  }catch(e){}
   const p = (typeof parseSerie==='function') ? parseSerie(S) : null;
   return p ? { model:'', varianta:'', dataMontaj:'', client:'', judet:'', sursa:'format' } : null;
 }
@@ -1836,8 +1849,24 @@ function rcPartnerSerii(uid){
   (CACHE.garantii||[]).filter(g => g.inregistratDe===nume).forEach(g => add(g.serie, 'garanție', `${g.model||''} ${g.varianta||''}`.trim()));
   [...(CACHE.dealeriComenzi||[]), ...(CACHE.vanzariCustodie||[])].filter(mine).forEach(c => (c.serii||[]).forEach(x => add(x, 'cumpărat')));
   U.filter(u => u.partener===nume && u.serie).forEach(u => add(u.serie, u.status==='custodie' ? 'în custodie' : 'cumpărat'));
-  (CACHE.custodii||[]).filter(c => c.dealerUid===uid && c.status==='activ').forEach(c => cuExpuse(c).forEach(p => { const u = U.find(x => x.id===p.unitId); if(u) add(u.serie, 'în custodie'); }));
+  (CACHE.custodii||[]).filter(c => c.dealerUid===uid && c.status!=='ciorna' && c.tip!=='comision').forEach(c => (c.prods||[]).forEach(p => { const u = U.find(x => x.id===p.unitId);
+    const sr = u ? u.serie : p.s; if(sr) add(sr, (p.stare||'expus')==='expus' && c.status==='activ' ? 'în custodie' : 'din custodie', u ? '' : String(p.m||'').replace(/^Focar BOKAR\s*/,'')); }));
   return [...map.values()].sort((a,b) => a.serie.localeCompare(b.serie));
+}
+// focarele partenerului logat (comenzi, custodii, garanții), pentru alegerea seriei fără garanție înregistrată
+let RC_MYSERII = null;
+async function rcLoadMySerii(){
+  const me = currentUser.name, uid = currentUser.uid, map = new Map(), norm = x => String(x||'').trim().toUpperCase();
+  const add = (serie, model, sursa) => { const S = norm(serie); if(S && !map.has(S)) map.set(S, { serie:S, model:String(model||'').replace(/^Focar BOKAR\s*/,'').trim(), sursa }); };
+  const [dc, cu, ga] = await Promise.all([
+    db.collection('dealeriComenzi').where('dealer','==',me).get().then(s => s.docs.map(d => d.data())).catch(() => []),
+    db.collection('custodii').where('dealerUid','==',uid).get().then(s => s.docs.map(d => d.data())).catch(() => []),
+    db.collection('garantii').where('inregistratDe','==',me).get().then(s => s.docs.map(d => d.data())).catch(() => []) ]);
+  ga.forEach(g => add(g.serie, `${g.model||''} ${g.varianta||''}`, 'garanție'));
+  dc.filter(c => (c.status||'aprobata')!=='respinsa').forEach(c => (c.serii||[]).forEach(x => add(x, `${c.model||''} ${c.varianta||''}`, 'cumpărat')));
+  cu.filter(c => c.status!=='ciorna').forEach(c => (c.prods||[]).forEach(p => { if(p.s) add(p.s, p.m, (p.stare||'expus')==='expus' ? 'în custodie' : 'din custodie'); }));
+  RC_MYSERII = [...map.values()].sort((a,b) => a.serie.localeCompare(b.serie));
+  return RC_MYSERII;
 }
 function rcPartnerOpts(){
   const ps = (CACHE.parteneriConturi||[]).filter(p => p.activ!==false && p.nume).sort((a,b) => String(a.nume).localeCompare(String(b.nume)));
@@ -1848,7 +1877,8 @@ function rcPartnerForm(admin){
     <h2 style="margin:0 0 4px">${admin ? 'Adaugă o reclamație sau un feedback' : 'Trimite o reclamație sau un feedback'}</h2>
     <p style="color:#666;font-size:13.5px;margin:0 0 16px">${admin ? 'Pentru reclamațiile primite la telefon, pe e-mail sau de la clienții Flamart. Intră în aceeași listă și în același borderou ca cele trimise de parteneri.' : 'Pe seria de șasiu a focarului. Flamart le centralizează și le transmite producătorului.'}</p>
     ${admin ? `<div class="field-row"><div class="field"><label>Partener / sursă</label><select id="rcPart">${rcPartnerOpts()}</select></div>
-      <div class="field" id="rcSerPickWrap" hidden><label>Seriile partenerului</label><select id="rcSerPick"></select></div></div>` : ''}
+      <div class="field" id="rcSerPickWrap" hidden><label>Seriile partenerului</label><select id="rcSerPick"></select></div></div>`
+      : `<div class="field" id="rcSerPickWrap" hidden><label>Focarele mele</label><select id="rcSerPick"></select></div>`}
     <div class="rc-type" role="group" aria-label="Tip">
       <button type="button" class="rc-t active" data-rct="reclamatie">Reclamație (defect)</button>
       <button type="button" class="rc-t" data-rct="feedback">Feedback / sugestie</button></div>
@@ -1888,11 +1918,16 @@ function rcBindPartner(admin){
       pk.innerHTML = !L.length ? '<option value="">Nicio serie găsită: scrie seria mai jos</option>'
         : `<option value="">Alege seria (${L.length})</option>` + L.map(x => `<option value="${rcEsc(x.serie)}">${rcEsc(x.serie)}${x.model?` · ${rcEsc(x.model)}`:''} · ${x.sursa}</option>`).join(''); };
     pk.onchange = () => { if(!pk.value) return; serie.value = pk.value; serie.oninput(); };
+  } else {
+    const pw = document.getElementById('rcSerPickWrap'), pk = document.getElementById('rcSerPick');
+    pk.onchange = () => { if(!pk.value) return; serie.value = pk.value; serie.oninput(); };
+    rcLoadMySerii().then(L => { if(!L.length) return; pw.hidden = false;
+      pk.innerHTML = `<option value="">Alege seria (${L.length})</option>` + L.map(x => `<option value="${rcEsc(x.serie)}">${rcEsc(x.serie)}${x.model?` · ${rcEsc(x.model)}`:''} · ${x.sursa}</option>`).join(''); });
   }
   serie.oninput = () => { clearTimeout(t); t = setTimeout(async () => { const v = serie.value.trim(); if(v.length < 10){ info.hidden = true; lookup = null; return; }
     lookup = await rcLookup(v); info.hidden = false;
     if(admin && lookup && lookup.partener){ const sp = document.getElementById('rcPart'); const o = [...sp.options].find(x => x.text===lookup.partener); if(o && !sp.value){ sp.value = o.value; sp.onchange(); } }
-    if(lookup && lookup.model){ info.className = 'rc-info ok'; info.innerHTML = `Găsit: <b>BOKAR ${rcEsc(lookup.model)} ${rcEsc(lookup.varianta)}</b>${lookup.dataMontaj?` · montat ${rcDRo(lookup.dataMontaj)}`:''}${lookup.client?` · ${rcEsc(lookup.client)}`:''}`; }
+    if(lookup && lookup.model){ info.className = 'rc-info ok'; info.innerHTML = `Găsit: <b>BOKAR ${rcEsc(lookup.model)} ${rcEsc(lookup.varianta)}</b>${lookup.dataMontaj?` · montat ${rcDRo(lookup.dataMontaj)}`:''}${lookup.client?` · ${rcEsc(lookup.client)}`:''}${lookup.faraGarantie?' · <span style="color:#8a5a00">garanția nu e încă înregistrată; poți trimite reclamația</span>':''}`; }
     else if(lookup){ info.className = 'rc-info warn'; info.innerHTML = 'Seria are formatul corect, dar nu apare în garanții sau în stoc. Verifică seria; dacă e corectă, trimite oricum.'; }
     else { info.className = 'rc-info bad'; info.innerHTML = 'Seria nu are formatul BOKAR-AAAA-LLZZ-MODEL-NUMĂR.'; } }, 400); };
   rcFiles = [];
