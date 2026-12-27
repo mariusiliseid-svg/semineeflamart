@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ro"><head><meta charset="utf-8">
+<title>Fișă șantier pentru șemineu | Flamart</title>
+<meta name="description" content="Răspundeți la câteva întrebări despre casă și alegeți pe schemă locul șemineului.">
+<meta name="robots" content="noindex">
+<meta property="og:title" content="Fișă șantier pentru șemineu | Flamart">
+<meta property="og:description" content="Câteva întrebări despre casă și locul șemineului. Durează cam un minut.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://configurator.flamart.ro/fisa-santier.html">
+<meta property="og:image" content="https://configurator.flamart.ro/img/fisa-santier.jpg">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#170b0f);--ink:light-dark(#1a1214,#f6eef0);--soft:light-dark(#67585c,#bba9ae);--line:light-dark(#ddd3d6,#46303a);--wine:#5e1127;--act:light-dark(#5e1127,#f3c9d2);--on:light-dark(#ffffff,#3a0817);--tint:light-dark(#f8eef0,#2b141b);--fire:#ff8f45;--part:#eba9b8}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--fire);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+main{display:grid}
+@media(min-width:860px){main{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);min-height:100vh}}
+</style></head><body><main>
+
+<style>
+#stage{background:var(--wine);color:#fff;padding:14px 16px 10px;display:flex;flex-direction:column}
+#stage header{display:flex;justify-content:space-between;gap:12px;font-size:15px}
+#stage b{font-weight:700;font-size:18px}
+#art{flex:1;display:grid;place-items:center}
+#art svg{display:block;width:100%;max-width:640px}
+#art svg.house{max-height:38vh}
+#art text{font-family:Manrope,system-ui,sans-serif;fill:#fff;text-anchor:middle}
+.slot{cursor:pointer;outline:none}.slot .dot{fill:#7d2a40;stroke:#fff;stroke-width:1.5}.slot:hover .dot,.slot:focus-visible .dot{fill:var(--fire)}
+.flame{animation:fl 1.6s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 100%}
+@keyframes fl{to{transform:scale(.9,1.15)}}
+@media(min-width:860px){#stage{padding:28px 32px;position:sticky;top:0;height:100vh}#art svg.house{max-height:75vh}#art svg.plan{max-height:82vh}}
+</style>
+<section id="stage" aria-label="Schema casei"><header><b>Flamart</b><span id="count"></span></header><div id="art"></div></section>
+
+<style>
+#panel{padding:22px 16px 32px;display:flex;flex-direction:column;gap:16px;width:100%;max-width:600px;margin:0 auto}
+h1{font-size:clamp(25px,4vw,36px);line-height:1.15;margin:0;font-weight:700;text-wrap:balance}
+#panel p{margin:0;color:var(--soft)}
+#opts{display:grid;gap:10px}
+#opts button{min-height:60px;text-align:left;padding:11px 16px;border:1.5px solid var(--line);border-radius:10px;background:none}
+#opts button strong{display:block;font-weight:600;font-size:17px}#opts button span{color:var(--soft);font-size:14.5px}
+#opts button:hover{border-color:var(--act)}
+#panel button[aria-pressed=true]{border-color:var(--act);background:var(--tint);box-shadow:inset 0 0 0 1px var(--act)}
+.key{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14.5px}.key span{display:flex;align-items:center;gap:8px}
+.key i{width:28px;background:var(--act)}.key .e{height:9px}.key .p{height:3px}
+#picked{background:var(--tint);border-radius:10px;padding:13px 16px}#picked strong{display:block;font-size:17px}
+.go{min-height:52px;border:0;border-radius:10px;background:var(--act);color:var(--on);font-weight:700;display:grid;place-items:center;text-decoration:none;padding:10px 16px;text-align:center}
+.go:disabled{opacity:.4;cursor:default}
+.alt{min-height:46px;border:1.5px solid var(--line);border-radius:10px;background:none;font-weight:600;padding:8px 16px}
+.back{align-self:flex-start;min-height:44px;border:0;background:none;padding:0 8px 0 0;font-weight:600;color:var(--act)}
+#rec{display:grid}#rec button{display:flex;justify-content:space-between;gap:16px;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 0;min-height:46px;text-align:left}
+#rec span{color:var(--soft);flex:none}#rec strong{text-align:right;font-weight:600}
+#end,#place{display:grid;gap:14px}
+label{display:grid;gap:5px;font-weight:600;font-size:15px}
+input,textarea{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:10px;background:none;padding:10px 13px;font-size:16px;font-weight:400}
+textarea{min-height:84px;resize:vertical}
+@media(min-width:860px){#panel{padding:32px;justify-content:center}}
+</style>
+<section id="panel">
+<div><h1 id="q" tabindex="-1" style="outline:0"></h1></div><p id="sub"></p>
+<div id="opts"></div>
+<div id="place" hidden>
+ <div class="key"><span><i class="e"></i>Perete spre exterior</span><span><i class="p"></i>Perete de compartimentare</span></div>
+ <div id="picked" aria-live="polite"></div>
+ <button class="go" id="next">Continuă</button>
+ <button class="alt" id="dunno">Nu știu încă, am nevoie de o recomandare</button>
+</div>
+<div id="end" hidden>
+ <div id="rec"></div>
+ <label for="nume">Numele dumneavoastră<input id="nume" autocomplete="name"></label>
+ <label for="loc">Localitatea casei<input id="loc" autocomplete="address-level2"></label>
+ <label for="obs">Altceva ce ar trebui să știm (opțional)<textarea id="obs"></textarea></label>
+ <a class="go" id="send" target="_blank" rel="noopener">Trimite pe WhatsApp</a>
+ <p>Se deschide WhatsApp cu mesajul gata scris: apăsați trimite, apoi adăugați în conversație două-trei poze cu locul șemineului și planul casei, dacă îl aveți.</p>
+ <button class="alt" id="copy">Copiază textul</button>
+ <p>Dacă WhatsApp nu se deschide, copiați textul și trimiteți-l la 0757 355 813.</p>
+</div>
+<button class="back" id="back">Înapoi</button>
+</section></main>
+
+<script>
+{
+const PHONE='40757355813';
+const $=i=>document.getElementById(i);
+let S={step:0,a:{},level:'parter',pos:null,nume:'',loc:'',obs:''};
+const KEY='flamart-fisa-santier';
+
+const Q=[
+ {id:'stare',n:'Stadiul casei',q:'În ce stadiu este casa?',s:'Atingeți varianta potrivită. Desenul se schimbă după răspunsuri.',o:()=>[['finalizata','Finalizată','Casa e gata sau deja locuită'],['lucru','În lucru','Încă se construiește sau se finisează']]},
+ {id:'nivel',n:'Niveluri',q:'Casa are etaj?',s:'',o:()=>[['parter','Doar parter',''],['etaj','Parter și etaj',''],['mansarda','Parter și mansardă','Camere sub acoperiș']]},
+ {id:'incalzire',n:'Încălzire în pardoseală',q:'Este pusă încălzirea în pardoseală?',s:'Ne ajută să știm dacă trec țevi pe sub locul șemineului.',o:()=>S.a.stare==='finalizata'?[['da','Da, este pusă',''],['nu','Nu avem','']]:[['da','Da, este deja pusă',''],['urmeaza','Nu încă, dar urmează',''],['nu','Nu va fi','']]},
+ {id:'acoperis',n:'Acoperiș',q:'Este pus acoperișul?',s:'De asta depinde cum trecem coșul de fum.',o:()=>[['da','Da, este pus',''],['nu','Nu încă','']],skip:()=>S.a.stare==='finalizata'},
+ {id:'pozitie',n:'Locul șemineului',q:'Unde ați vrea șemineul în living?'},
+ {id:'final',q:'Verificați și trimiteți'}];
+const steps=()=>Q.filter(x=>!x.skip||!x.skip());
+const label=x=>x.o().find(o=>o[0]===S.a[x.id])?.[1]||'Necompletat';
+
+/* sloturi: x,y = marcaj, r = rotația șemineului, w = bucata de perete, t = tip */
+const E='exterior',P='partitie';
+const R={parter:{L:'Living',K:'Bucătărie',B:'Birou',H:'Hol'},sus:{L:'Dormitor mare',K:'Dormitor',B:'Camera a treia',H:'Hol'}};
+const SL=[
+ ['L1','L',42,215,90,[[20,175,20,255]],E,'latura din stânga'],
+ ['L2','L',130,278,0,[[90,300,170,300]],E,'latura de jos'],
+ ['L3','L',218,215,-90,[[240,175,240,255]],P,'peretele spre {B}'],
+ ['L4','L',88,152,180,[[48,130,128,130]],P,'peretele spre {K}'],
+ ['L5','L',47,273,45,[[20,255,20,300],[20,300,65,300]],'colt-ext','colțul din stânga jos'],
+ ['L6','L',211,271,-45,[[240,255,240,300],[195,300,240,300]],'colt-mix','colțul din dreapta jos'],
+ ['L7','L',130,215,0,[],'centru','mijlocul camerei']];
+const TYPE={
+ exterior:['Perete spre exterior','Coșul de fum și aerul pentru ardere pot trece direct prin acest perete.'],
+ partitie:['Perete de compartimentare','Coșul de fum urcă prin interiorul casei, iar aerul pentru ardere trebuie adus de afară pe alt traseu.'],
+ 'colt-ext':['Colț între doi pereți spre exterior','Coșul de fum și aerul pentru ardere pot trece direct prin unul dintre pereți.'],
+ 'colt-mix':['Colț între un perete spre exterior și unul de compartimentare','Unul dintre pereți dă afară, deci avem mai multe trasee posibile pentru coș.'],
+ centru:['În mijlocul camerei, fără perete','Coșul de fum urcă prin tavan, iar aerul pentru ardere vine prin pardoseală.']};
+const rooms=()=>S.level==='parter'?R.parter:R.sus;
+const slot=()=>SL.find(s=>s[0]===S.pos);
+const where=s=>rooms()[s[1]]+', '+s[7].replace(/\{(.)\}/,(m,k)=>rooms()[k].toLowerCase());
+const posText=()=>{const s=slot();return s?TYPE[s[6]][0]+' ('+where(s)+')':S.pos==='?'?'Nu știu încă, am nevoie de o recomandare':'Necompletat'};
+
+const flame=(x,y,k)=>`<g transform="translate(${x} ${y}) scale(${k})"><path class="flame" d="M0 0C-9 0-10-8-5-13-4-9-2-10-2-13-2-18 2-21 3-24 4-17 10-14 9-6 8-2 5 0 0 0Z" fill="#ff8f45"/></g>`;
+
+function plan(){
+ const n=rooms(),s=slot();
+ const ln=(a,w,c)=>`<path d="${a}" stroke="${c}" stroke-width="${w}" fill="none"/>`;
+ return `<svg class="plan" viewBox="6 -6 388 330" role="group" aria-label="Planul casei văzut de sus">
+ <rect x="20" y="20" width="360" height="280" fill="#661530"/>
+ <rect x="20" y="130" width="220" height="170" fill="#94324f"/>
+ ${ln('M20 130H165M205 130H243M270 130H380M150 20V28M150 68V130M270 20V80M270 114V130M240 130V300',4,'#eba9b8')}
+ ${S.level==='parter'?ln('M192 20H15.500V304.500H384.500V20H232',9,'#fff').replace('H15.500V304.500H384.500V20','H20V300H380V20')+'<text x="212" y="13" font-size="12">Intrare</text>':ln('M20 20H380V300H20Z',9,'#fff')}
+ <g fill="none" stroke="#eba9b8" stroke-width="1"><path d="M165 130V170A40 40 0 0 0 205 130M270 114H304A34 34 0 0 0 270 80"/></g>
+ <text x="${S.level==='parter'?130:130}" y="187" font-size="15" font-weight="700">${n.L}</text><text x="86" y="${84}" font-size="12.500">${n.K}</text>
+ <text x="210" y="84" font-size="12.500">${n.H}</text><text x="325" y="72" font-size="12.500">Baie</text><text x="310" y="180" font-size="13">${n.B}</text>
+ ${s?s[5].map(w=>`<path d="M${w[0]} ${w[1]}L${w[2]} ${w[3]}" stroke="#ff8f45" stroke-width="${w[0]===240&&w[2]===240||w[1]===130||w[0]===150&&w[2]===150?6:9}"/>`).join(''):''}
+ ${SL.map(q=>{const on=q[0]===S.pos;return `<g class="slot" data-s="${q[0]}" role="button" tabindex="0" aria-pressed="${on}" aria-label="${where(q)}. ${TYPE[q[6]][0]}" transform="translate(${q[2]} ${q[3]})"><circle r="27" fill="transparent"/>${on?`<g transform="rotate(${q[4]})"><rect x="-26" y="-13" width="52" height="28" rx="2" fill="#fff"/><rect x="-19" y="-13" width="38" height="16" fill="#1a1214"/></g>${flame(...(q[4]===0?[0,2]:q[4]===90?[6,8]:q[4]===-90?[-6,8]:q[4]===180?[0,14]:q[4]===45?[4,4]:[-4,4]),.75)}`:'<circle class="dot" r="12"/><path d="M-5 0H5M0-5V5" stroke="#fff" stroke-width="2" pointer-events="none"/>'}</g>`}).join('')}
+ </svg>`}
+
+function house(){
+ const a=S.a,up=a.nivel==='etaj',at=a.nivel==='mansarda',fin=a.stare==='finalizata',wip=a.stare==='lucru';
+ const top=up?112:190,ap=top-(at?96:62),roof=fin||a.acoperis==='da',noroof=a.acoperis==='nu'&&!fin;
+ const wall=fin?'#fff':wip?'url(#br)':'none';
+ const win=(x,y)=>fin?`<rect x="${x}" y="${y}" width="40" height="36" fill="#ffc58f" stroke="#5e1127" stroke-width="3"/><path d="M${x+20} ${y}v36" stroke="#5e1127" stroke-width="2.500"/>`:`<rect x="${x}" y="${y}" width="40" height="36" fill="#5e1127" stroke="#fff" stroke-width="2"/>`;
+ const slab=y=>`<rect x="66" y="${y}" width="268" height="14" fill="#c9959f"/>`+(a.incalzire==='da'||a.incalzire==='urmeaza'?Array.from({length:17},(_,i)=>`<circle cx="${80+i*15}" cy="${y+7}" r="4" ${a.incalzire==='da'?'fill="#e8481c" stroke="#fff"':'fill="none" stroke="#5e1127" stroke-dasharray="2 2"'} stroke-width="1.500"/>`).join(''):'');
+ const s=slot(),show=s&&S.step===steps().length-1;
+ let fp='';
+ if(show){const ext=s[6]===E||s[6]==='colt-ext'||s[6]==='colt-mix',lo=S.level==='parter',base=lo?266:up?188:190,ct=ext?ap-6:ap-26,cx=ext?346:204;
+  const fx=ext?300:204,y0=lo||up?base:base;
+  fp=`<path d="M${cx} ${y0-40}V${ct}" stroke="#1a1214" stroke-width="13"/><path d="M${cx} ${y0-40}V${ct}" stroke="#ff8f45" stroke-width="9"/>${ext?`<path d="M${fx} ${y0-38}H346" stroke="#ff8f45" stroke-width="9"/>`:''}<rect x="${fx-23}" y="${y0-46}" width="46" height="46" fill="#1a1214" stroke="#fff" stroke-width="3"/>${flame(fx,y0-8,1.2)}`}
+ const attic=at&&!noroof;
+ return `<svg class="house" viewBox="0 0 400 300" role="img" aria-label="Desenul casei după răspunsurile date">
+ <defs><pattern id="br" width="24" height="16" patternUnits="userSpaceOnUse"><rect width="24" height="16" fill="#d98a70"/><path d="M0 .500H24M0 8.500H24M6 0V8M18 8V16" stroke="#f3cdbf" stroke-width="1.500"/></pattern></defs>
+ <path d="M0 280H400V300H0Z" fill="#430a1a"/>
+ ${fin?'<path d="M34 280V226" stroke="#430a1a" stroke-width="7"/><circle cx="34" cy="206" r="27" fill="#8a3048"/><circle cx="24" cy="214" r="17" fill="#7a2239"/>':''}
+ <rect x="76" y="${top}" width="248" height="${266-top}" fill="${wall}" stroke="#fff" stroke-width="3" ${a.stare?'':'stroke-dasharray="7 6"'}/>
+ ${roof||!noroof?`<path d="M54 ${top}L200 ${ap}L346 ${top}Z" fill="${roof?'#2a0711':'none'}" stroke="#fff" stroke-width="3" stroke-linejoin="round" ${roof?'':'stroke-dasharray="7 6"'}/>`:`<path d="M54 ${top}L200 ${ap}L346 ${top}" fill="none" stroke="#eba9b8" stroke-width="2.500" stroke-dasharray="3 8"/>`}
+ ${attic||at?win(show?130:180,top-46):''}
+ ${up?win(98,134)+(show&&S.level!=='parter'?'':win(180,134)+win(262,134))+slab(188):''}${at?slab(188):''}
+ ${win(98,212)}${show&&S.level==='parter'?'':win(262,212)}
+ ${show&&S.level==='parter'&&slot()[6]!==E&&!slot()[6].startsWith('colt')?'':`<rect x="180" y="208" width="36" height="58" fill="${fin?'#5e1127':'#430a1a'}" stroke="${fin?'none':'#fff'}" stroke-width="2"/>`}
+ ${wip?`<g stroke="#fff" stroke-width="2.500" fill="none"><path d="M352 280V${top-6}M384 280V${top-6}M344 236H392M344 ${up?158:196}H392M352 280L384 236"/></g>`:''}
+ ${slab(266)}${fp}</svg>`}
+
+function message(){const st=steps();
+ return ['Fișă șantier pentru șemineu','',...st.slice(0,-2).map(x=>x.n+': '+label(x)),'Locul șemineului: '+posText(),'',S.nume&&'Nume: '+S.nume,S.loc&&'Localitate: '+S.loc,S.obs&&'Observații: '+S.obs].filter((l,i)=>l||i<2||l==='').join('\n').trim()}
+function link(){$('send').href='https://wa.me/'+PHONE+'?text='+encodeURIComponent(message())}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}window.claude?.hot?.snapshot?.(()=>S)}
+
+function draw(){
+ const st=steps();S.step=Math.min(S.step,st.length-1);
+ const x=st[S.step],isP=x.id==='pozitie',isF=x.id==='final';
+ $('count').textContent=isF?'Rezumat':`Întrebarea ${S.step+1} din ${st.length-1}`;
+ $('art').innerHTML=isP?plan():house();
+ $('q').textContent=x.q;
+ $('sub').textContent=isP?'Schema e orientativă. Atingeți semnul plus de pe peretele livingului care seamănă cel mai mult cu al dumneavoastră.':x.s||'';$('sub').hidden=!$('sub').textContent;
+ $('opts').hidden=!x.o;
+ $('opts').innerHTML=x.o?x.o().map(o=>`<button data-v="${o[0]}" aria-pressed="${S.a[x.id]===o[0]}"><strong>${o[1]}</strong>${o[2]?`<span>${o[2]}</span>`:''}</button>`).join(''):'';
+ $('place').hidden=!isP;$('end').hidden=!isF;$('back').hidden=!S.step;
+ if(isP){
+  const s=slot();$('next').disabled=!s;
+  $('picked').innerHTML=s?`<strong>${TYPE[s[6]][0]}</strong>${where(s)}. ${TYPE[s[6]][1]}`:'Niciun loc ales încă.';
+ }
+ if(isF){$('rec').innerHTML=st.slice(0,-1).map((r,i)=>`<button data-g="${i}" aria-label="Modifică: ${r.n}"><span>${r.n}</span><strong>${r.id==='pozitie'?posText():label(r)}</strong></button>`).join('');link()}
+ save()}
+let timer;
+function go(n){clearTimeout(timer);S.step=Math.max(0,n);draw();scrollTo(0,0);$('q').focus({preventScroll:true})}
+
+$('opts').onclick=e=>{const b=e.target.closest('button');if(!b)return;clearTimeout(timer);
+ const x=steps()[S.step];S.a[x.id]=b.dataset.v;
+ if(x.id==='stare'){if(b.dataset.v==='finalizata'){delete S.a.acoperis;if(S.a.incalzire==='urmeaza')delete S.a.incalzire}}
+ if(x.id==='nivel'&&b.dataset.v==='parter'&&S.level!=='parter'){S.level='parter';S.pos=null}
+ draw();$('opts').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+ const id=x.id;timer=setTimeout(()=>{const st=steps(),i=st.findIndex(y=>y.id===id);
+  const miss=st.findIndex((y,j)=>j>i&&(y.o?!S.a[y.id]:y.id==='pozitie'?!S.pos:true));go(miss<0?st.length-1:miss)},750)};
+const pick=g=>{S.pos=g.dataset.s;draw();document.querySelector(`[data-s=${S.pos}]`)?.focus({preventScroll:true})};
+$('art').onclick=e=>{const g=e.target.closest('.slot');if(g)pick(g)};
+$('art').onkeydown=e=>{const g=e.target.closest('.slot');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(g)}};
+$('next').onclick=()=>go(S.step+1);
+$('dunno').onclick=()=>{S.pos='?';go(S.step+1)};
+$('back').onclick=()=>go(S.step-1);
+$('rec').onclick=e=>{const b=e.target.closest('button');if(b)go(+b.dataset.g)};
+for(const i of['nume','loc','obs'])$(i).oninput=e=>{S[i]=e.target.value;link();save()};
+$('copy').onclick=async()=>{const b=$('copy');try{await navigator.clipboard.writeText(message());b.textContent='Text copiat'}catch(e){b.textContent='Nu s-a putut copia'}setTimeout(()=>b.textContent='Copiază textul',2500)};
+
+function start(d){try{d=d?.a?d:JSON.parse(localStorage.getItem(KEY))}catch(e){}
+ if(d?.a)S={...S,...d};S.level='parter';if(S.pos!=='?'&&!slot())S.pos=null;for(const i of['nume','loc','obs'])$(i).value=S[i];draw()}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}
+</script></body></html>
