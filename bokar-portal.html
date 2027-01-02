@@ -158,6 +158,9 @@
 
   /* documentul comenzii către BOKAR: alb, gri, negru, roșul BOKAR */
   .cdoc.po-doc{font-family:'Manrope',sans-serif;color:#0e0e0e;font-size:11.5px;line-height:1.5;}
+  .cdoc.rc-rap, .cdoc.rc-rap *{font-family:'Manrope',sans-serif;}
+  .cdoc.rc-rap h1, .cdoc.rc-rap h2{font-weight:800;letter-spacing:normal;}
+  .cdoc.rc-rap th{background:#f4ece9;color:#2a2a2e;}
   .po-doc .po-hd{display:flex;justify-content:space-between;align-items:center;gap:20px;padding-bottom:14px;}
   .po-doc .po-logos{display:flex;align-items:center;gap:14px;}
   .po-doc .po-logos i{width:1px;height:46px;background:#d6d6d6;}
@@ -2111,7 +2114,7 @@ async function rcInterventiePdf(r){
       <div style="border:1px solid #ddd;border-radius:6px;padding:10px 12px"><div style="font-size:12px;color:#555">Soluționare</div><b style="font-size:13.5px">${rcEsc(I.solutie)}</b></div></div>
     ${sec('Concluzie preliminară', I.concluzie)}${sec('Recomandări', I.recomandari)}
     <div style="font-size:11.5px;color:#666;border-top:1px solid #ddd;padding:10px 0 0;margin:18px 0 0">Concluzia este preliminară și se poate completa după analiza producătorului. Pentru întrebări ne găsiți la 0757 355 813. Garanția focarului este de 5 ani; consumabilele (geam, garnituri) nu sunt acoperite decât pentru defecte de fabricație.</div>`;
-  await cuMakePdf({ _html:html, _name:`Raport-interventie-${r.nr}.pdf` });
+  await cuMakePdf({ _html:html, _name:`Raport-interventie-${r.nr}.pdf`, _cls:'rc-rap' });
 }
 
 // ---------- statistici: pe categorie de defect, pe lot de fabricație și pe model ----------
@@ -2345,7 +2348,7 @@ async function rcRaportPdfBuild(sel){
       if(f.length) parts.push(`<div style="font-size:12px;font-weight:700;color:#8a2b3d;margin:4px 0 6px">${L('Fotografii','Photos')}</div>`);
       for(let i=0;i<f.length;i+=2) parts.push(`<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;margin:0 0 12px">${f.slice(i,i+2).map((x,j) => `<figure style="margin:0"><img src="${x.data}" style="width:100%;height:auto;border-radius:4px;display:block"><figcaption style="font-size:10.5px;color:#6a6a72;margin-top:3px">${E(r.nr)} · foto ${i+j+1}</figcaption></figure>`).join('')}</div>`);
     }
-    await cuMakePdf({ _html:parts.join(''), _name:`${nr}-BOKAR.pdf` });
+    await cuMakePdf({ _html:parts.join(''), _name:`${nr}-BOKAR.pdf`, _cls:'rc-rap' });
     const toSend = sel.filter(r => r.status==='nou');
     if(toSend.length && confirm(`Marchez ${toSend.length} ${toSend.length===1?'reclamație':'reclamații'} ca „Trimis producătorului”?`)){
       const b = db.batch(); toSend.forEach(r => b.update(db.collection('reclamatii').doc(r.id), { status:'trimis', borderou:nr, dataTrimitere:rcToday() })); await b.commit(); renderReclamatiiAdmin();
