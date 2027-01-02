@@ -2006,7 +2006,8 @@ async function renderReclamatiiAdmin(){
       <div><h2 style="margin:0">Reclamații și feedback</h2><p style="color:#666;font-size:13px;margin:4px 0 0">${cnt('nou')} noi · ${cnt('trimis')} trimise producătorului · ${cnt('rezolvat')} rezolvate · ${cnt('respins')} respinse</p></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <select id="rcF"><option value="nou">Doar noi</option><option value="trimis">Trimise</option><option value="">Toate</option><option value="rezolvat">Rezolvate</option><option value="respins">Respinse</option></select>
-        <button class="btn btn-primary" type="button" id="rcBord">Descarcă borderou (selectate)</button></div></div>
+        <button class="btn btn-primary" type="button" id="rcRapPdf">Raport PDF pentru producător (selectate)</button>
+        <button class="btn btn-secondary" type="button" id="rcBord">Borderou Excel + poze (ZIP)</button></div></div>
     <div id="rcTbl"></div>
     <p style="color:#666;font-size:12px;margin:12px 0 0">Borderoul e o arhivă ZIP cu un Excel (coloane în română și engleză) și pozele, numite după numărul reclamației. După descărcare, reclamațiile selectate trec în „Trimis producătorului”, cu numărul borderoului.</p>
   </div>
@@ -2033,6 +2034,7 @@ async function renderReclamatiiAdmin(){
   };
   document.getElementById('rcF').onchange = draw; draw();
   document.getElementById('rcBord').onclick = rcBorderou;
+  document.getElementById('rcRapPdf').onclick = rcRaportPdf;
   rcBindPartner(true);
   const addBtn = document.getElementById('rcAddBtn'), addBox = document.getElementById('rcAddBox');
   addBtn.onclick = () => { addBox.hidden = !addBox.hidden; addBtn.textContent = addBox.hidden ? '+ Adaugă reclamație' : 'Închide formularul'; if(!addBox.hidden) document.getElementById('rcSerie').focus(); };
@@ -2261,6 +2263,59 @@ async function rcBorderou(){
     renderReclamatiiAdmin();
   }catch(e){ console.error(e); alert('Nu am putut genera borderoul.'); }
   finally{ btn.disabled = false; btn.textContent = 'Descarcă borderou (selectate)'; }
+}
+
+// ---------- raport PDF pentru producător: o pagină pe reclamație, cu probleme, intervenție și poze (RO / EN) ----------
+async function rcRaportPdf(){
+  const ids = [...document.querySelectorAll('.rcSel:checked')].map(c => c.value);
+  const sel = RC_LIST.filter(r => ids.includes(r.id)).sort((a,b) => String(a.created).localeCompare(String(b.created)));
+  if(!sel.length){ alert('Selectează cel puțin o reclamație.'); return; }
+  const btn = document.getElementById('rcRapPdf'); btn.disabled = true; btn.textContent = 'Se pregătește…';
+  const E = rcEsc, now = new Date(), nr = `RAPORT-${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}`;
+  const L = (ro, en) => `${ro} <span style="color:#8a8a90;font-weight:400">/ ${en}</span>`;
+  const GRAV = { mica:['Mică','Minor','#5b7d3a'], medie:['Medie','Medium','#b07a12'], mare:['Mare','Major','#a3273a'] };
+  const kv = (k, v) => `<div><div style="font-size:10.5px;color:#6a6a72">${k}</div><div style="font-size:12.5px;font-weight:600">${v || '—'}</div></div>`;
+  const sec = (t, v) => v ? `<div style="margin:0 0 10px"><div style="font-size:11px;font-weight:700;color:#8a2b3d;margin:0 0 3px">${t}</div><div style="font-size:12.5px;line-height:1.5;white-space:pre-line">${E(v)}</div></div>` : '';
+  try{
+    const parts = [];
+    // pagina 1: antet + rezumat
+    const probs = sel.flatMap(r => rcProbsOf(r).map(x => ({ ...x, r })));
+    const byCat = {}; probs.forEach(x => byCat[x.categorie] = (byCat[x.categorie]||0)+1);
+    parts.push(`<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #8a2b3d;padding:0 0 12px;margin:0 0 18px"><img src="img/bokar-logo.png" style="height:34px" alt="BOKAR"><div style="text-align:right;font-size:11.5px;color:#555">FLAMART PROJECT S.R.L. · importer BOKAR, Romania<br>0757 355 813 · contact@flamart.ro</div></div>`);
+    parts.push(`<div style="margin:0 0 16px"><h1 style="margin:0;font-size:24px">${L('Raport reclamații','Claims report')}</h1><div style="font-size:12.5px;color:#555;margin-top:4px">${E(nr)} · ${rcDRo(rcToday())} · ${sel.length} ${sel.length===1?'reclamație / claim':'reclamații / claims'} · ${probs.length} ${L('probleme','issues')}</div></div>`);
+    parts.push(`<table style="width:100%;border-collapse:collapse;font-size:12px;margin:0 0 16px"><thead><tr style="background:#f4ece9"><th style="text-transform:none;letter-spacing:normal;font-size:11.5px;text-align:left;padding:6px 8px">${L('Categorie','Category')}</th><th style="text-transform:none;letter-spacing:normal;font-size:11.5px;text-align:right;padding:6px 8px">${L('Probleme','Issues')}</th></tr></thead><tbody>
+      ${Object.entries(byCat).sort((a,b) => b[1]-a[1]).map(([c,n]) => `<tr><td style="padding:5px 8px;border-top:1px solid #e5e0dc">${E(c)} <span style="color:#8a8a90">/ ${E(RC_CAT_EN[c]||'')}</span></td><td style="padding:5px 8px;border-top:1px solid #e5e0dc;text-align:right;font-weight:700">${n}</td></tr>`).join('')}</tbody></table>`);
+    parts.push(`<table style="width:100%;border-collapse:collapse;font-size:11.5px"><thead><tr style="background:#f4ece9"><th style="text-transform:none;letter-spacing:normal;font-size:11.5px;text-align:left;padding:6px 8px">Nr.</th><th style="text-transform:none;letter-spacing:normal;font-size:11.5px;text-align:left;padding:6px 8px">${L('Serie','Serial no.')}</th><th style="text-transform:none;letter-spacing:normal;font-size:11.5px;text-align:left;padding:6px 8px">Model</th><th style="text-transform:none;letter-spacing:normal;font-size:11.5px;text-align:left;padding:6px 8px">${L('Probleme','Issues')}</th><th style="text-transform:none;letter-spacing:normal;font-size:11.5px;text-align:left;padding:6px 8px">${L('Piese de înlocuit','Parts to replace')}</th></tr></thead><tbody>
+      ${sel.map(r => `<tr><td style="padding:5px 8px;border-top:1px solid #e5e0dc;white-space:nowrap">${E(r.nr)}</td><td style="padding:5px 8px;border-top:1px solid #e5e0dc">${E(r.serie)||'—'}</td><td style="padding:5px 8px;border-top:1px solid #e5e0dc">${E(`${r.model||''} ${r.varianta||''}`.trim())||'—'}</td><td style="padding:5px 8px;border-top:1px solid #e5e0dc">${rcProbsOf(r).map(x => E(RC_CAT_EN[x.categorie]||x.categorie)).join(', ')}</td><td style="padding:5px 8px;border-top:1px solid #e5e0dc">${E((r.interventie||{}).pieseRecuperat)||'—'}</td></tr>`).join('')}</tbody></table>`);
+    // câte o pagină pe reclamație
+    for(let k=0;k<sel.length;k++){
+      const r = sel[k], I = r.interventie || {}, pr = rcProbsOf(r);
+      btn.textContent = `Se pregătește… ${k+1}/${sel.length}`;
+      const f = r.nrFoto ? await rcFotos(r.id) : [];
+      const lot = (typeof rcLot==='function') ? rcLot(r.serie) : '';
+      parts.push(`<div data-pb="1" style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #8a2b3d;padding:0 0 8px;margin:0 0 12px"><h2 style="margin:0;font-size:19px">${E(r.nr)}</h2><span style="font-size:11.5px;color:#555">${r.tip==='feedback'?'Feedback':L('Reclamație','Claim')} · ${E(RC_STATUS[r.status] ? RC_STATUS[r.status][0] : r.status||'')}</span></div>`);
+      parts.push(`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px 16px;background:#f7f2ef;border-radius:6px;padding:12px 14px;margin:0 0 14px">
+        ${kv(L('Serie','Serial no.'), E(r.serie))}${kv('Model', E(`BOKAR ${r.model||''} ${r.varianta||''}`.trim()))}${kv(L('Lot fabricație','Production lot'), lot ? E(rcLotRo(lot)) : '')}
+        ${kv(L('Data montajului','Installation date'), rcDRo(r.dataMontaj))}${kv(L('Data constatării','Date found'), rcDRo(r.dataConstatare||r.created))}${kv(L('Regiune','Region'), E(r.clientJudet))}
+        ${kv(L('Partener','Dealer'), E(r.partener))}${kv(L('Intervenție','Intervention'), I.data ? rcDRo(I.data) : '')}${kv(L('Fotografii','Photos'), f.length ? String(f.length) : '')}</div>`);
+      parts.push(`<div style="margin:0 0 14px"><div style="font-size:12px;font-weight:700;color:#8a2b3d;margin:0 0 6px">${L('Probleme raportate','Reported issues')}</div>
+        <table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="background:#f4ece9"><th style="text-transform:none;letter-spacing:normal;font-size:11.5px;text-align:left;padding:5px 8px;width:22px">#</th><th style="text-transform:none;letter-spacing:normal;font-size:11.5px;text-align:left;padding:5px 8px">${L('Categorie','Category')}</th><th style="text-transform:none;letter-spacing:normal;font-size:11.5px;text-align:left;padding:5px 8px">${L('Descriere','Description')}</th><th style="text-transform:none;letter-spacing:normal;font-size:11.5px;text-align:left;padding:5px 8px">${L('Gravitate','Severity')}</th><th style="text-transform:none;letter-spacing:normal;font-size:11.5px;text-align:left;padding:5px 8px">${L('Piesă înlocuită','Replaced')}</th></tr></thead><tbody>
+        ${pr.map((x,i) => { const g = GRAV[x.gravitate]; return `<tr><td style="padding:6px 8px;border-top:1px solid #e5e0dc;vertical-align:top">${i+1}</td><td style="padding:6px 8px;border-top:1px solid #e5e0dc;vertical-align:top;font-weight:600">${E(x.categorie)}<br><span style="font-weight:400;color:#8a8a90">${E(RC_CAT_EN[x.categorie]||'')}</span></td><td style="padding:6px 8px;border-top:1px solid #e5e0dc;vertical-align:top;white-space:pre-line">${E(x.descriere)}</td><td style="padding:6px 8px;border-top:1px solid #e5e0dc;vertical-align:top;white-space:nowrap">${g ? `<b style="color:${g[2]}">${g[0]}</b> / ${g[1]}` : '—'}</td><td style="padding:6px 8px;border-top:1px solid #e5e0dc;vertical-align:top">${x.inlocuit ? 'Da / Yes' : 'Nu / No'}</td></tr>`; }).join('')}</tbody></table></div>`);
+      if(r.interventie) parts.push(`<div style="border:1px solid #e5e0dc;border-radius:6px;padding:12px 14px;margin:0 0 14px">
+        <div style="font-size:12px;font-weight:700;color:#8a2b3d;margin:0 0 8px">${L('Intervenția importatorului','Importer intervention')}${I.tehnician ? ` · ${E(I.tehnician)}` : ''}</div>
+        ${sec(L('Ce am constatat','Findings'), I.constatare)}${sec(L('Ce am făcut','Work done'), I.lucrari)}
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 10px">${kv(L('Cauza probabilă','Probable cause'), I.cauza ? `${E(I.cauza)}<br><span style="font-weight:400;color:#6a6a72">${E(RC_CAUZE_EN[I.cauza]||'')}</span>` : '')}${kv(L('Soluționare','Resolution'), I.solutie ? `${E(I.solutie)}<br><span style="font-weight:400;color:#6a6a72">${E(RC_SOLUTII_EN[I.solutie]||'')}</span>` : '')}</div>
+        ${sec(L('Concluzie preliminară','Preliminary conclusion'), I.concluzie)}
+        ${I.pieseRecuperat ? `<div style="background:#fbeee9;border-radius:4px;padding:8px 10px;font-size:12.5px"><b>${L('Piese de înlocuit de producător','Parts to be replaced by the manufacturer')}:</b> ${E(I.pieseRecuperat)}</div>` : ''}</div>`);
+      for(let i=0;i<f.length;i+=3) parts.push(`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 8px">${f.slice(i,i+3).map((x,j) => `<figure style="margin:0"><img src="${x.data}" style="width:100%;height:160px;object-fit:cover;border-radius:4px;display:block"><figcaption style="font-size:10.5px;color:#6a6a72;margin-top:2px">${E(r.nr)} · foto ${i+j+1}</figcaption></figure>`).join('')}</div>`);
+    }
+    await cuMakePdf({ _html:parts.join(''), _name:`${nr}-BOKAR.pdf` });
+    const toSend = sel.filter(r => r.status==='nou');
+    if(toSend.length && confirm(`Marchez ${toSend.length} ${toSend.length===1?'reclamație':'reclamații'} ca „Trimis producătorului”?`)){
+      const b = db.batch(); toSend.forEach(r => b.update(db.collection('reclamatii').doc(r.id), { status:'trimis', borderou:nr, dataTrimitere:rcToday() })); await b.commit(); renderReclamatiiAdmin();
+    }
+  }catch(e){ console.error(e); alert('Nu am putut genera raportul PDF.'); }
+  finally{ btn.disabled = false; btn.textContent = 'Raport PDF pentru producător (selectate)'; }
 }
 
 document.querySelectorAll('.tab-btn').forEach(btn => {
