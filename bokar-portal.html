@@ -2005,7 +2005,7 @@ async function renderReclamatiiAdmin(){
     <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:14px">
       <div><h2 style="margin:0">Reclamații și feedback</h2><p style="color:#666;font-size:13px;margin:4px 0 0">${cnt('nou')} noi · ${cnt('trimis')} trimise producătorului · ${cnt('rezolvat')} rezolvate · ${cnt('respins')} respinse</p></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <select id="rcF"><option value="nou">Doar noi</option><option value="trimis">Trimise</option><option value="">Toate</option><option value="rezolvat">Rezolvate</option><option value="respins">Respinse</option></select>
+        <select id="rcF"><option value="">Toate</option><option value="nou">Doar noi</option><option value="trimis">Trimise</option><option value="rezolvat">Rezolvate</option><option value="respins">Respinse</option></select>
         <button class="btn btn-primary" type="button" id="rcRapPdf">Raport PDF pentru producător (selectate)</button>
         <button class="btn btn-secondary" type="button" id="rcBord">Borderou Excel + poze (ZIP)</button></div></div>
     <div id="rcTbl"></div>
@@ -2014,7 +2014,7 @@ async function renderReclamatiiAdmin(){
   <div class="card" id="rcStats"></div>`;
   const draw = () => {
     const f = document.getElementById('rcF').value, list = RC_LIST.filter(r => !f || r.status===f);
-    document.getElementById('rcTbl').innerHTML = !list.length ? '<div class="empty">Nimic de afișat.</div>' : `<div style="overflow-x:auto"><table class="rc-adm"><thead><tr>
+    document.getElementById('rcTbl').innerHTML = !list.length ? `<div class="empty">${RC_LIST.length ? 'Nicio reclamație cu acest status. Alege „Toate” din filtru ca să le vezi pe toate.' : 'Nicio reclamație încă.'}</div>` : `<div style="overflow-x:auto"><table class="rc-adm"><thead><tr>
       <th><input type="checkbox" id="rcAll" ${f==='nou'?'checked':''} aria-label="Selectează tot"></th><th>Nr. / dată</th><th>Partener</th><th>Serie / model</th><th>Tip / categorie</th><th>Descriere</th><th>Foto</th><th>Status</th><th>Răspuns producător</th></tr></thead><tbody>
       ${list.map(r => `<tr><td><input type="checkbox" class="rcSel" value="${r.id}" ${f==='nou'?'checked':''}></td>
         <td><b>${rcEsc(r.nr)}</b><br>${rcDRo(r.created)}${r.borderou?`<br><span style="color:#666;font-size:11px">${rcEsc(r.borderou)}</span>`:''}</td>
@@ -2045,7 +2045,7 @@ let RC_DRAW = null;
 // după adăugarea din admin: reîncarcă doar lista, formularul rămâne deschis pentru următoarea
 async function rcAdminReload(){
   try{ const s = await db.collection('reclamatii').get(); RC_LIST = s.docs.map(d => ({ id:d.id, ...d.data() })); RC_LIST.sort((a,b) => String(b.created).localeCompare(String(a.created))); }catch(e){ console.error(e); return; }
-  const f = document.getElementById('rcF'); if(f) f.value = 'nou';
+  const f = document.getElementById('rcF'); if(f) f.value = '';
   if(RC_DRAW) RC_DRAW();
   rcDrawStats();
 }
